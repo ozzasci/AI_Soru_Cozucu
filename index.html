@@ -356,6 +356,41 @@
     .net-table th, .net-table td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: center; }
     .net-table th:first-child, .net-table td:first-child { text-align: left; }
     .net-table tfoot td { font-weight: 800; border-top: 2px solid var(--border); }
+    /* Yeni APK Güncelleme Bildirimi */
+    .update-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(90deg, #059669, #047857);
+      color: #ffffff;
+      padding: 11px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      font-size: .88rem;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, .25);
+    }
+    .update-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .update-link {
+      background: #ffffff;
+      color: #065f46;
+      text-decoration: none;
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: .8rem;
+      font-weight: 800;
+    }
+    .update-dismiss {
+      background: rgba(255,255,255,.2);
+      color: #ffffff;
+      border: none;
+      border-radius: 9px;
+      padding: 6px 9px;
+      font-size: .8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -1664,6 +1699,66 @@
     };
 
     renderNetTable();
+    /* --- GitHub Releases Otomatik Sürüm Kontrolü --- */
+    const APP_RELEASE_VERSION = 'v1.0.5';
+    const KEY_DISMISSED_VER = 'ai_soru_dismissed_release';
+
+    function parseSemver(tag) {
+      const parts = String(tag || '')
+        .trim()
+        .replace(/^v/i, '')
+        .split(/[^0-9]+/)
+        .filter(Boolean)
+        .map((n) => parseInt(n, 10) || 0);
+      while (parts.length < 3) parts.push(0);
+      return parts.slice(0, 3);
+    }
+
+    function isNewerVersion(remoteTag, localTag) {
+      const r = parseSemver(remoteTag);
+      const l = parseSemver(localTag);
+      for (let i = 0; i < 3; i++) {
+        if (r[i] > l[i]) return true;
+        if (r[i] < l[i]) return false;
+      }
+      return false;
+    }
+
+    async function checkLatestRelease() {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch(
+          'https://api.github.com/repos/ozzasci/AI_Soru_Cozucu/releases/latest',
+          { headers: { Accept: 'application/vnd.github+json' }, signal: controller.signal }
+        );
+        clearTimeout(timer);
+        if (!res.ok) return;
+
+        const data = await res.json();
+        const latestTag = data.tag_name;
+        if (!latestTag || !isNewerVersion(latestTag, APP_RELEASE_VERSION)) return;
+        if (localStorage.getItem(KEY_DISMISSED_VER) === latestTag) return;
+
+        const apkAsset = Array.isArray(data.assets)
+          ? data.assets.find((a) => /\.apk$/i.test(a.name || ''))
+          : null;
+        const downloadUrl = (apkAsset && apkAsset.browser_download_url) || data.html_url || 'https://github.com/ozzasci/AI_Soru_Cozucu/releases/latest';
+
+        el('updateText').textContent = `🚀 Yeni sürüm hazır: ${latestTag} (Mevcut: ${APP_RELEASE_VERSION})`;
+        el('updateLink').href = downloadUrl;
+        el('updateBanner').style.display = 'flex';
+
+        el('dismissUpdateBtn').onclick = () => {
+          localStorage.setItem(KEY_DISMISSED_VER, latestTag);
+          el('updateBanner').style.display = 'none';
+        };
+      } catch {
+        // Çevrimdışı veya rate-limit durumunda sessizce geç
+      }
+    }
+
+    setTimeout(checkLatestRelease, 900);
   </script>
 </body>
 </html>
