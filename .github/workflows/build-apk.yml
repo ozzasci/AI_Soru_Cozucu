@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -54,8 +57,13 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: APK dosyasini yukle
-        uses: actions/upload-artifact@v4
+      - name: APK dosyasini hazirla
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk AI-Soru-Cozucu.apk
+
+      - name: GitHub Releases olarak yayinla
+        uses: softprops/action-gh-release@v2
         with:
-          name: AI-Soru-Cozucu-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          tag_name: v1.0.${{ github.run_number }}
+          name: AI Soru Cozucu v1.0.${{ github.run_number }}
+          body: "AI Soru Cozucu Android APK dosyasi. Asagidaki **AI-Soru-Cozucu.apk** dosyasina dokunarak telefonunuza indirebilirsiniz."
+          files: AI-Soru-Cozucu.apk
