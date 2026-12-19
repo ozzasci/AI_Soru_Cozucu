@@ -342,6 +342,20 @@
     @keyframes splashSpin {
       to { transform: rotate(360deg); }
     }
+    /* Test & Net Hesaplayıcı */
+    .net-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+    .net-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 4px; text-align: center; }
+    .net-box .nv { font-size: 1rem; font-weight: 800; }
+    .net-box .nl { font-size: .72rem; color: var(--muted); }
+    .q-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .q-pill { padding: 3px 7px; border-radius: 7px; font-size: .76rem; font-weight: 700; }
+    .q-ok { background: rgba(5,150,105,.15); color: #059669; }
+    .q-err { background: rgba(220,38,38,.15); color: #dc2626; }
+    .q-empty { background: rgba(100,116,139,.15); color: var(--muted); }
+    .net-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .84rem; }
+    .net-table th, .net-table td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: center; }
+    .net-table th:first-child, .net-table td:first-child { text-align: left; }
+    .net-table tfoot td { font-weight: 800; border-top: 2px solid var(--border); }
   </style>
 </head>
 <body>
@@ -509,6 +523,68 @@
           <input type="text" id="followupInput" placeholder="Örn: 2. adımda neden 2x yazdık?" />
           <button class="btn" id="followupBtn" type="button">Sor</button>
         </div>
+      </div>
+    </section>
+
+    <!-- Test & Net Hesaplayıcı -->
+    <section class="card" id="testEvalCard">
+      <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:6px;">
+        <strong>📝 Test & Net Hesaplayıcı</strong>
+        <button class="icon-btn" id="clearNetBtn" type="button" style="background:var(--danger); font-size:.74rem; padding:4px 9px;">Tabloyu Sıfırla</button>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="evalSubject">Ders</label>
+          <select id="evalSubject">
+            <option value="Matematik">Matematik</option>
+            <option value="Geometri">Geometri</option>
+            <option value="Türkçe">Türkçe</option>
+            <option value="Fizik">Fizik</option>
+            <option value="Kimya">Kimya</option>
+            <option value="Biyoloji">Biyoloji</option>
+            <option value="Tarih">Tarih</option>
+            <option value="ngilizce">ngilizce</option>
+            <option value="Diğer">Diğer</option>
+          </select>
+        </div>
+        <div>
+          <label for="evalRule">Yanlış Götürme Kuralı</label>
+          <select id="evalRule">
+            <option value="4">4 Yanlış 1 Doğru (YKS/KPSS)</option>
+            <option value="3">3 Yanlış 1 Doğru (LGS)</option>
+            <option value="0">Yanlış Götürmez</option>
+          </select>
+        </div>
+      </div>
+      <label for="keyInput">Cevap Anahtarı (Örn: ABCDEABCE...)</label>
+      <input type="text" id="keyInput" placeholder="Örn: ABCDE veya 1-A 2-B 3-C yapıştır" style="text-transform:uppercase; letter-spacing:2px;" />
+      <div class="row" style="margin-top:6px;">
+        <button class="btn secondary" id="readKeyFileBtn" type="button" style="padding:7px 10px; font-size:.83rem;">📷 Fotoğraf / 📄 PDF'ten Cevap Anahtarı Oku</button>
+      </div>
+      <input type="file" id="keyFileInput" accept="image/*,application/pdf" hidden />
+      <label for="stuInput">Öğrenci Cevapları (Boşlar için - veya * koy)</label>
+      <input type="text" id="stuInput" placeholder="Örn: AB-DEAB*DE" style="text-transform:uppercase; letter-spacing:2px;" />
+      <div class="row" style="margin-top:10px;">
+        <button class="btn" id="calcNetBtn" type="button">📊 Karşılaştır ve Hesapla</button>
+      </div>
+
+      <div id="evalResultWrap" style="display:none; margin-top:12px;">
+        <div class="net-grid">
+          <div class="net-box"><div class="nv" id="evDogru" style="color:#059669;">0</div><div class="nl">Doğru</div></div>
+          <div class="net-box"><div class="nv" id="evYanlis" style="color:#dc2626;">0</div><div class="nl">Yanlış</div></div>
+          <div class="net-box"><div class="nv" id="evBos">0</div><div class="nl">Boş</div></div>
+          <div class="net-box"><div class="nv" id="evNet" style="color:var(--primary);">0.00</div><div class="nl">Net</div></div>
+        </div>
+        <div class="q-pills" id="evalPills"></div>
+      </div>
+
+      <div id="netSummaryWrap" style="display:none; margin-top:12px;">
+        <strong style="font-size:.86rem; color:var(--muted);">📚 Derslere Göre Net Tablosu</strong>
+        <table class="net-table">
+          <thead><tr><th>Ders</th><th>D</th><th>Y</th><th>B</th><th>Net</th></tr></thead>
+          <tbody id="netTableBody"></tbody>
+          <tfoot id="netTableFoot"></tfoot>
+        </table>
       </div>
     </section>
 
@@ -1216,6 +1292,218 @@
       window.addEventListener('load', () => setTimeout(close, 350));
       setTimeout(close, 1800);
     })();
+    /* --- Test & Net Hesaplayıcı --- */
+    const KEY_NETS = 'ai_soru_nets';
+    function loadNets() {
+      try { return JSON.parse(localStorage.getItem(KEY_NETS) || '[]'); } catch { return []; }
+    }
+    function renderNetTable() {
+      const list = loadNets();
+      const wrap = el('netSummaryWrap');
+      if (!list.length) { wrap.style.display = 'none'; return; }
+      wrap.style.display = 'block';
+      let tD = 0, tY = 0, tB = 0, tN = 0;
+      el('netTableBody').innerHTML = list.map((r) => {
+        tD += r.d; tY += r.y; tB += r.b; tN += r.net;
+        return `<tr><td>${escapeHtml(r.subject)}</td><td style="color:#059669;font-weight:700;">${r.d}</td><td style="color:#dc2626;font-weight:700;">${r.y}</td><td>${r.b}</td><td style="font-weight:800;">${r.net.toFixed(2)}</td></tr>`;
+      }).join('');
+      el('netTableFoot').innerHTML = `<tr><td>TOPLAM</td><td>${tD}</td><td>${tY}</td><td>${tB}</td><td style="color:var(--primary);">${tN.toFixed(2)}</td></tr>`;
+    }
+
+    el('calcNetBtn').onclick = () => {
+      const key = el('keyInput').value.toUpperCase().replace(/[^A-E]/g, '');
+      const stu = el('stuInput').value.toUpperCase().replace(/[^A-E\-*]/g, '');
+      if (!key.length) { showToast('Önce cevap anahtarını gir.'); return; }
+      const rule = parseInt(el('evalRule').value, 10);
+      const subject = el('evalSubject').value;
+
+      let d = 0, y = 0, b = 0;
+      const pills = [];
+      for (let i = 0; i < key.length; i++) {
+        const k = key[i];
+        const s = stu[i] || '-';
+        if (s === '-' || s === '*') {
+          b++;
+          pills.push(`<span class="q-pill q-empty">${i + 1}: ⚪ (${k})</span>`);
+        } else if (s === k) {
+          d++;
+          pills.push(`<span class="q-pill q-ok">${i + 1}: ✅</span>`);
+        } else {
+          y++;
+          pills.push(`<span class="q-pill q-err">${i + 1}: ❌ ${s}→${k}</span>`);
+        }
+      }
+      const net = rule > 0 ? (d - (y / rule)) : d;
+      el('evDogru').textContent = d;
+      el('evYanlis').textContent = y;
+      el('evBos').textContent = b;
+      el('evNet').textContent = net.toFixed(2);
+      el('evalPills').innerHTML = pills.join('');
+      el('evalResultWrap').style.display = 'block';
+
+      const list = loadNets();
+      const idx = list.findIndex((x) => x.subject === subject);
+      const rec = { subject, d, y, b, net };
+      if (idx >= 0) list[idx] = rec; else list.push(rec);
+      localStorage.setItem(KEY_NETS, JSON.stringify(list));
+      /* --- Fotoğraf veya PDF'ten Cevap Anahtarı Okuma --- */
+    el('readKeyFileBtn').onclick = () => {
+      const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+      if (!apiKey) { el('settingsModal').style.display = 'flex'; showToast('Önce Gemini API anahtarını gir.'); return; }
+      el('keyFileInput').click();
+    };
+
+    el('keyFileInput').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const btn = el('readKeyFileBtn');
+      const oldTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Cevap anahtarı okunuyor...';
+
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const dataUrl = ev.target.result;
+          const base64 = dataUrl.split(',')[1];
+          const mime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+          const ders = el('evalSubject').value;
+          const prompt = `Bu görseldeki veya PDF'teki cevap anahtarını oku. Eğer birden fazla ders varsa sadece "${ders}" dersine ait cevapları al; tek bir ders/test varsa tamamını al. SADECE sırasıyla doğru şık harflerini (A, B, C, D, E) bitişik olarak yaz. Başka hiçbir açıklama, sayı veya noktalama işareti yazma. Örnek çıktı: ABCDEABCE`;
+
+          const text = await callGemini([{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mime, data: base64 } }
+            ]
+          }]);
+
+          const clean = (text || '').toUpperCase().replace(/[^A-E]/g, '');
+          if (!clean.length) {
+            showToast('Cevap anahtarı okunamadı, daha net bir dosya dene.');
+          } else {
+            el('keyInput').value = clean;
+            showToast(`${clean.length} soruluk cevap anahtarı okundu!`);
+          }
+        } catch (err) {
+          showToast('Okuma hatası: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = oldTxt;
+          el('keyFileInput').value = '';
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    renderNetTable();
+      showToast(`${subject}: ${net.toFixed(2)} net kaydedildi!`);
+    };
+
+    el('clearNetBtn').onclick = () => {
+      localStorage.removeItem(KEY_NETS);
+      el('evalResultWrap').style.display = 'none';
+      /* --- Fotoğraf veya PDF'ten Cevap Anahtarı Okuma --- */
+    el('readKeyFileBtn').onclick = () => {
+      const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+      if (!apiKey) { el('settingsModal').style.display = 'flex'; showToast('Önce Gemini API anahtarını gir.'); return; }
+      el('keyFileInput').click();
+    };
+
+    el('keyFileInput').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const btn = el('readKeyFileBtn');
+      const oldTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Cevap anahtarı okunuyor...';
+
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const dataUrl = ev.target.result;
+          const base64 = dataUrl.split(',')[1];
+          const mime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+          const ders = el('evalSubject').value;
+          const prompt = `Bu görseldeki veya PDF'teki cevap anahtarını oku. Eğer birden fazla ders varsa sadece "${ders}" dersine ait cevapları al; tek bir ders/test varsa tamamını al. SADECE sırasıyla doğru şık harflerini (A, B, C, D, E) bitişik olarak yaz. Başka hiçbir açıklama, sayı veya noktalama işareti yazma. Örnek çıktı: ABCDEABCE`;
+
+          const text = await callGemini([{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mime, data: base64 } }
+            ]
+          }]);
+
+          const clean = (text || '').toUpperCase().replace(/[^A-E]/g, '');
+          if (!clean.length) {
+            showToast('Cevap anahtarı okunamadı, daha net bir dosya dene.');
+          } else {
+            el('keyInput').value = clean;
+            showToast(`${clean.length} soruluk cevap anahtarı okundu!`);
+          }
+        } catch (err) {
+          showToast('Okuma hatası: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = oldTxt;
+          el('keyFileInput').value = '';
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    renderNetTable();
+      showToast('Net tablosu sıfırlandı.');
+    };
+    /* --- Fotoğraf veya PDF'ten Cevap Anahtarı Okuma --- */
+    el('readKeyFileBtn').onclick = () => {
+      const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+      if (!apiKey) { el('settingsModal').style.display = 'flex'; showToast('Önce Gemini API anahtarını gir.'); return; }
+      el('keyFileInput').click();
+    };
+
+    el('keyFileInput').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const btn = el('readKeyFileBtn');
+      const oldTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Cevap anahtarı okunuyor...';
+
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const dataUrl = ev.target.result;
+          const base64 = dataUrl.split(',')[1];
+          const mime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+          const ders = el('evalSubject').value;
+          const prompt = `Bu görseldeki veya PDF'teki cevap anahtarını oku. Eğer birden fazla ders varsa sadece "${ders}" dersine ait cevapları al; tek bir ders/test varsa tamamını al. SADECE sırasıyla doğru şık harflerini (A, B, C, D, E) bitişik olarak yaz. Başka hiçbir açıklama, sayı veya noktalama işareti yazma. Örnek çıktı: ABCDEABCE`;
+
+          const text = await callGemini([{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mime, data: base64 } }
+            ]
+          }]);
+
+          const clean = (text || '').toUpperCase().replace(/[^A-E]/g, '');
+          if (!clean.length) {
+            showToast('Cevap anahtarı okunamadı, daha net bir dosya dene.');
+          } else {
+            el('keyInput').value = clean;
+            showToast(`${clean.length} soruluk cevap anahtarı okundu!`);
+          }
+        } catch (err) {
+          showToast('Okuma hatası: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = oldTxt;
+          el('keyFileInput').value = '';
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    renderNetTable();
   </script>
 </body>
 </html>
