@@ -15,6 +15,38 @@ jobs:
     steps:
       - name: Repoyu indir
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Surum etiketini belirle ve index.html guncelle
+        id: release_meta
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          tag = "${{ github.run_number }}"
+          new_ver = f"v1.0.{tag}"
+          p = Path("index.html")
+          raw = p.read_bytes()
+          has_bom = raw.startswith(b"\xef\xbb\xbf")
+          text = raw.decode("utf-8-sig")
+          updated, count = re.subn(
+              r"(const\s+APP_RELEASE_VERSION\s*=\s*['\"])[^'\"]+(['\"])",
+              rf"\g<1>{new_ver}\g<2>",
+              text,
+              count=1
+          )
+          if count == 0:
+              raise SystemExit("APP_RELEASE_VERSION satiri bulunamadi.")
+          out = updated.encode("utf-8")
+          if has_bom:
+              out = b"\xef\xbb\xbf" + out
+          p.write_bytes(out)
+          print(f"APP_RELEASE_VERSION -> {new_ver}")
+          PY
 
       - name: Node.js kur
         uses: actions/setup-node@v4
@@ -63,7 +95,17 @@ jobs:
       - name: GitHub Releases olarak yayinla
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: AI Soru Cozucu v1.0.${{ github.run_number }}
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: AI Soru Cozucu ${{ steps.release_meta.outputs.tag }}
           body: "AI Soru Cozucu Android APK dosyasi. Asagidaki **AI-Soru-Cozucu.apk** dosyasina dokunarak telefonunuza indirebilirsiniz."
           files: AI-Soru-Cozucu.apk
+
+      - name: Guncellenen APP_RELEASE_VERSION degerini repoya yaz
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: APP_RELEASE_VERSION -> ${{ steps.release_meta.outputs.tag }} [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
