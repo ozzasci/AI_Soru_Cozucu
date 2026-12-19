@@ -32,9 +32,16 @@ jobs:
       - name: Capacitor ile Android projesi olustur
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets
           npx cap init "AI Soru Cozucu" "com.oguzbulut.aisorucozucu" --web-dir www
           npx cap add android
+
+      - name: Ozel uygulama ikonunu APK'ya gom
+        run: |
+          sudo apt-get update && sudo apt-get install -y librsvg2-bin
+          mkdir -p assets
+          rsvg-convert -w 1024 -h 1024 icon.svg -o assets/icon-only.png
+          npx capacitor-assets generate --android --iconBackgroundColor '#4834d4' --splashBackgroundColor '#4834d4'
 
       - name: Kamera ve Mikrofon izinlerini ekle
         run: |
