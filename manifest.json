@@ -1,0 +1,18 @@
+{
+  "name": "AI Soru Çözücü",
+  "short_name": "Soru Çözücü",
+  "description": "Yapay zeka destekli öğrenci soru çözücü ve hata defteri",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#4834d4",
+  "theme_color": "#4834d4",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

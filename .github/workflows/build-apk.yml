@@ -1,0 +1,54 @@
+name: Android APK Olustur
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repoyu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Web dosyalarini hazirla
+        run: |
+          mkdir -p www
+          cp index.html manifest.json icon.svg sw.js www/ 2>/dev/null || true
+
+      - name: Capacitor ile Android projesi olustur
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "AI Soru Cozucu" "com.oguzbulut.aisorucozucu" --web-dir www
+          npx cap add android
+
+      - name: Kamera ve Mikrofon izinlerini ekle
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i '/<application/i \    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />' "$MANIFEST"
+
+      - name: APK derle (Gradle)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: APK dosyasini yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Soru-Cozucu-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk

@@ -1,0 +1,1221 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Soru Çözücü" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <meta name="theme-color" content="#4834d4" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <title>AI Soru Çözücü</title>
+
+  <!-- KaTeX (Matematik & Fizik Formülleri) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Cropper.js (Fotoğraf Kırpma & Döndürme) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #4834d4;
+      --primary-hover: #3725b0;
+      --success: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+    }
+    body.dark {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --warn-bg: #451a03;
+      --warn-text: #fde68a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      transition: background .2s, color .2s;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--primary); color: #fff;
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(0,0,0,.15);
+    }
+    header h1 { margin: 0; font-size: 1.08rem; font-weight: 700; }
+    .hdr-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      background: rgba(255,255,255,.16); color: #fff; border: none;
+      border-radius: 10px; padding: 7px 10px; font-size: .82rem; font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn:active { transform: scale(.97); }
+    main { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .banner {
+      background: var(--warn-bg); color: var(--warn-text);
+      padding: 10px 14px; border-radius: 12px; margin-bottom: 14px;
+      font-size: .9rem; font-weight: 600; cursor: pointer; display: none;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.04);
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    .btn {
+      flex: 1; min-width: 110px;
+      background: var(--primary); color: #fff; border: none;
+      border-radius: 12px; padding: 11px 14px; font-size: .92rem; font-weight: 600;
+      cursor: pointer; text-align: center;
+    }
+    .btn:hover { background: var(--primary-hover); }
+    .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn.success { background: var(--success); }
+    .btn.warn { background: var(--warn); }
+    .btn.danger { background: var(--danger); }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    label { display: block; font-size: .83rem; font-weight: 600; color: var(--muted); margin: 10px 0 5px; }
+    select, textarea, input[type="text"], input[type="password"], input[type="number"] {
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: .93rem; font-family: inherit;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+
+    /* Öğrenci Paneli: XP, Seri, Rütbe, Günlük Hedef & Pomodoro */
+    /* Profil Alanı */
+    .profile-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .profile-left { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+    .avatar {
+      width: 52px; height: 52px; border-radius: 50%; object-fit: cover;
+      background: linear-gradient(135deg, #4834d4, #686de0); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 1.15rem; border: 2px solid var(--primary); flex-shrink: 0;
+    }
+    .profile-name { font-weight: 800; font-size: 1rem; line-height: 1.2; }
+    .profile-sub { font-size: .78rem; color: var(--muted); }
+    .avatar-preview {
+      width: 88px; height: 88px; border-radius: 50%; object-fit: cover;
+      margin: 0 auto 10px; display: block; border: 3px solid var(--primary);
+      background: var(--bg);
+    }
+
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px;
+    }
+    .stat-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 10px; text-align: center;
+    }
+    .stat-val { font-size: 1.05rem; font-weight: 800; color: var(--primary); }
+    body.dark .stat-val { color: #a5b4fc; }
+    .stat-lbl { font-size: .74rem; color: var(--muted); }
+    .prog-wrap { background: var(--bg); border-radius: 999px; height: 10px; overflow: hidden; border: 1px solid var(--border); margin: 6px 0 10px; }
+    .prog-bar { height: 100%; background: linear-gradient(90deg, #4834d4, #059669); width: 0%; transition: width .3s; }
+    .pomo-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding-top: 10px; border-top: 1px solid var(--border);
+    }
+    .pomo-time { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    /* Meydan Okuma Kartı */
+    #challengeCard { display: none; border: 2px solid var(--warn); }
+
+    /* Kademeli pucu Kutusu */
+    .check-row {
+      display: flex; align-items: center; gap: 8px; margin-top: 10px;
+      padding: 9px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border);
+      font-size: .88rem; font-weight: 600; cursor: pointer;
+    }
+    .check-row input { width: 18px; height: 18px; accent-color: var(--primary); margin: 0; }
+
+    #previewWrap { display: none; margin-top: 12px; position: relative; }
+    #previewImg { width: 100%; max-height: 300px; object-fit: contain; border-radius: 12px; border: 1px solid var(--border); background: #000; }
+    .img-actions { display: flex; gap: 8px; margin-top: 8px; }
+    #resultCard { display: none; }
+    .res-toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .res-toolbar .icon-btn { background: var(--primary); font-size: .78rem; padding: 6px 9px; }
+    #resultBody, #practiceBody, #challengeBody { font-size: .95rem; word-wrap: break-word; overflow-x: auto; }
+    #resultBody h3, #practiceBody h3 { margin: 14px 0 6px; font-size: 1rem; color: var(--primary); }
+    body.dark #resultBody h3, body.dark #practiceBody h3 { color: #a5b4fc; }
+    .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; }
+
+    /* Pekiştirme / Benzer Soru */
+    #practiceWrap {
+      margin-top: 14px; padding: 12px; border-radius: 12px;
+      background: var(--bg); border: 1px dashed var(--primary); display: none;
+    }
+    #practiceAnswerBox { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+    /* Takip Sorusu */
+    #followupWrap { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); display: none; }
+    .fu-msg { padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; font-size: .92rem; overflow-x: auto; }
+    .fu-user { background: rgba(72, 52, 212, .12); border-left: 3px solid var(--primary); font-weight: 600; }
+    .fu-ai { background: var(--bg); border: 1px solid var(--border); }
+    .fu-row { display: flex; gap: 6px; margin-top: 10px; }
+    .fu-row input { flex: 1; }
+    .fu-row button { flex: 0 0 auto; min-width: 44px; padding: 10px 12px; }
+
+    /* Geçmiş & Hata Defteri */
+    .filter-bar { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; align-items: center; }
+    .filter-bar select { flex: 1; min-width: 130px; padding: 7px 10px; font-size: .85rem; }
+    .fav-toggle {
+      padding: 7px 11px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: .83rem; font-weight: 600; cursor: pointer;
+    }
+    .fav-toggle.active { background: #f59e0b; color: #fff; border-color: #f59e0b; }
+    .history-item {
+      border-top: 1px solid var(--border); padding: 10px 0;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .history-item:first-child { border-top: none; }
+    .history-title { font-weight: 600; font-size: .9rem; cursor: pointer; flex: 1; }
+    .history-meta { font-size: .77rem; color: var(--muted); }
+    .badge {
+      display: inline-block; padding: 1px 7px; border-radius: 6px;
+      background: rgba(72,52,212,.14); color: var(--primary); font-size: .72rem; font-weight: 700; margin-right: 4px;
+    }
+    body.dark .badge { color: #c7d2fe; background: rgba(165,180,252,.18); }
+
+    /* Modallar */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,.65);
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+    }
+    .modal {
+      background: var(--card); color: var(--text); width: 100%; max-width: 480px;
+      border-radius: 18px; padding: 18px; border: 1px solid var(--border);
+      max-height: 92vh; overflow-y: auto;
+    }
+    .modal h2 { margin: 0 0 10px; font-size: 1.08rem; }
+    .crop-box { width: 100%; max-height: 55vh; overflow: hidden; background: #000; border-radius: 10px; }
+    .crop-box img { display: block; max-width: 100%; }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #111827; color: #fff; padding: 10px 16px; border-radius: 10px;
+      font-size: .88rem; display: none; z-index: 60;
+    }
+
+    /* PDF / Yazdırma Görünümü */
+    #printArea { display: none; }
+    @media print {
+      body > *:not(#printArea) { display: none !important; }
+      #printArea { display: block !important; color: #000; background: #fff; padding: 12px; }
+      .print-item { border-bottom: 1px solid #cbd5e1; padding: 12px 0; page-break-inside: avoid; }
+      .print-item h3 { margin: 0 0 6px; font-size: 1.05rem; }
+    }
+    /* Alt Bilgi (Telif & WhatsApp letişim) */
+    footer.app-footer {
+      max-width: 720px;
+      margin: 6px auto 24px;
+      padding: 14px;
+      text-align: center;
+      color: var(--muted);
+      font-size: .82rem;
+      border-top: 1px solid var(--border);
+    }
+    .wa-contact-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      width: 44px; height: 44px; justify-content: center; padding: 0;
+      border-radius: 999px;
+      background: #25D366;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: .88rem;
+      box-shadow: 0 3px 10px rgba(37, 211, 102, .28);
+      transition: transform .15s, background .15s;
+    }
+    .wa-contact-btn:hover { background: #1ebe5d; }
+    .wa-contact-btn:active { transform: scale(.97); }
+    .wa-contact-btn svg { width: 24px; height: 24px; fill: currentColor; flex-shrink: 0; }
+    .wa-hdr-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #25D366;
+      color: #ffffff;
+      text-decoration: none;
+      transition: transform .15s, background .15s;
+    }
+    .wa-hdr-btn:hover { background: #1ebe5d; }
+    .wa-hdr-btn:active { transform: scale(.95); }
+    .wa-hdr-btn svg { width: 19px; height: 19px; fill: currentColor; }
+    /* Mobil Uyum & Dokunmatik yileştirmeler */
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+    header {
+      padding-top: calc(12px + env(safe-area-inset-top));
+    }
+    main {
+      padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    }
+    @media (max-width: 480px) {
+      header { padding: calc(10px + env(safe-area-inset-top)) 12px 10px; }
+      header h1 { font-size: .98rem; }
+      main { padding: 10px; }
+      .card { padding: 13px; border-radius: 14px; }
+      /* iOS odaklanınca otomatik yakınlaştırmayı engelle */
+      select, textarea, input[type="text"], input[type="password"], input[type="number"] {
+        font-size: 16px;
+      }
+      .stats-grid { gap: 6px; }
+      .stat-val { font-size: .95rem; }
+      .btn { padding: 11px 10px; font-size: .9rem; }
+    }
+
+    /* Yüklenirken Açılış Ekranı (Splash Screen) */
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: linear-gradient(135deg, #4834d4, #3725b0);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity .35s ease, visibility .35s ease;
+    }
+    #splashScreen.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-icon {
+      width: 92px;
+      height: 92px;
+      border-radius: 22px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, .28);
+      animation: splashPulse 1.4s ease-in-out infinite;
+    }
+    .splash-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: .3px;
+    }
+    .splash-loader {
+      width: 34px;
+      height: 34px;
+      border: 3px solid rgba(255, 255, 255, .28);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: splashSpin .8s linear infinite;
+    }
+    @keyframes splashPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    @keyframes splashSpin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div id="splashScreen" aria-hidden="true">
+    <img src="./icon.svg" alt="AI Soru Çözücü" class="splash-icon" />
+    <div class="splash-title">AI Soru Çözücü</div>
+    <div class="splash-loader"></div>
+  </div>
+  <header>
+    <h1>AI Soru Çözücü</h1>
+    <div class="hdr-actions">
+      <button class="icon-btn" id="themeBtn" type="button">Tema</button>
+      <button class="icon-btn" id="settingsBtn" type="button">⚙️ Ayarlar</button>
+      <a class="wa-hdr-btn" title="WhatsApp letişim" aria-label="WhatsApp letişim" href="https://wa.me/905309082276?text=Merhaba%2C%20AI%20Soru%20%C3%87%C3%B6z%C3%BCc%C3%BC%20uygulamas%C4%B1%20hakk%C4%B1nda%20ileti%C5%9Fime%20ge%C3%A7iyorum." target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16.01 3.2c-7.07 0-12.8 5.73-12.8 12.8 0 2.26.59 4.46 1.71 6.4L3.2 28.8l6.58-1.72a12.75 12.75 0 0 0 6.23 1.62h.01c7.06 0 12.8-5.74 12.8-12.8 0-3.42-1.33-6.64-3.75-9.05A12.72 12.72 0 0 0 16.01 3.2zm0 23.33h-.01a10.6 10.6 0 0 1-5.4-1.48l-.39-.23-3.9 1.02 1.04-3.8-.25-.4a10.56 10.56 0 0 1-1.63-5.64c0-5.86 4.77-10.62 10.64-10.62 2.84 0 5.51 1.11 7.51 3.12a10.55 10.55 0 0 1 3.11 7.51c0 5.86-4.77 10.62-10.72 10.62zm5.83-7.95c-.32-.16-1.89-.93-2.18-1.04-.29-.11-.5-.16-.72.16-.21.32-.82 1.04-1.01 1.25-.19.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.78-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.56.16-.19.21-.32.32-.53.11-.21.05-.4-.03-.56-.08-.16-.72-1.73-.98-2.37-.26-.62-.52-.54-.72-.55h-.61c-.21 0-.56.08-.85.4-.29.32-1.12 1.09-1.12 2.66 0 1.57 1.14 3.09 1.3 3.3.16.21 2.25 3.44 5.45 4.82.76.33 1.36.53 1.82.67.77.24 1.47.21 2.02.13.62-.09 1.89-.77 2.16-1.52.27-.75.27-1.38.19-1.52-.08-.13-.29-.21-.61-.37z"/>
+        </svg>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <div id="apiBanner" class="banner">⚠️ Gemini API anahtarı girilmedi. Ayarlar'ı açmak için buraya dokun.</div>
+
+    <!-- Gelen Meydan Okuma Kartı -->
+    <section class="card" id="challengeCard">
+      <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong>⚔️ Arkadaşından Meydan Okuma!</strong>
+        <button class="icon-btn" id="closeChallengeBtn" type="button" style="background:#64748b;">✕</button>
+      </div>
+      <div id="challengeBody"></div>
+      <button class="btn warn" id="revealChallengeBtn" type="button" style="margin-top:10px;">👁️ Çözümü Gör</button>
+      <div id="challengeAns" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);"></div>
+    </section>
+
+    <!-- Öğrenci Gelişim & Pomodoro Paneli -->
+    <section class="card">
+      <div class="profile-bar">
+        <div class="profile-left" id="openProfileArea">
+          <div class="avatar" id="avatarCircle">👤</div>
+          <div>
+            <div class="profile-name" id="profileFullName">Öğrenci Profili</div>
+            <div class="profile-sub" id="profileHint">sim ve fotoğraf eklemek için dokun</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="editProfileBtn" type="button" style="background:var(--primary);">✏️ Profil</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-val" id="statXp">0 XP</div>
+          <div class="stat-lbl" id="statRank">🌱 Çırak</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statStreak">0 Gün</div>
+          <div class="stat-lbl">🔥 Günlük Seri</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statToday">0 / 15</div>
+          <div class="stat-lbl">🎯 Günlük Hedef</div>
+        </div>
+      </div>
+      <div class="prog-wrap"><div class="prog-bar" id="goalBar"></div></div>
+
+      <div class="pomo-bar">
+        <div>
+          <span style="font-size:.82rem; color:var(--muted); font-weight:600;">⏱️ Pomodoro:</span>
+          <span class="pomo-time" id="pomoDisplay">25:00</span>
+        </div>
+        <div class="row" style="gap:6px;">
+          <button class="icon-btn" id="pomoStartBtn" type="button" style="background:var(--success);">▶ Başlat</button>
+          <button class="icon-btn" id="pomoResetBtn" type="button" style="background:#64748b;">↺ Sıfırla</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Soru Yükleme & Çözüm Kartı -->
+    <section class="card">
+      <div class="row">
+        <button class="btn" id="camBtn" type="button">📷 Kamera ile Çek</button>
+        <button class="btn secondary" id="galBtn" type="button">🖼️ Galeriden Seç</button>
+      </div>
+      <input type="file" id="camInput" accept="image/*" capture="environment" hidden />
+      <input type="file" id="galInput" accept="image/*" hidden />
+
+      <div id="previewWrap">
+        <img id="previewImg" alt="Soru Önizleme" />
+        <div class="img-actions">
+          <button class="btn secondary" id="openCropBtn" type="button" style="padding:8px;">✂️ Kırp / Döndür</button>
+          <button class="btn danger" id="clearImgBtn" type="button" style="padding:8px; flex:0 0 auto; min-width:90px;">✕ Kaldır</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="subjectSelect">Ders Etiketi</label>
+          <select id="subjectSelect">
+            <option value="Matematik">Matematik</option>
+            <option value="Geometri">Geometri</option>
+            <option value="Fizik">Fizik</option>
+            <option value="Kimya">Kimya</option>
+            <option value="Biyoloji">Biyoloji</option>
+            <option value="Tarih">Tarih</option>
+            <option value="Türkçe">Türkçe</option>
+            <option value="ngilizce">ngilizce</option>
+            <option value="Diğer">Diğer</option>
+          </select>
+        </div>
+        <div>
+          <label for="modeSelect">Çözüm Modu</label>
+          <select id="modeSelect">
+            <option value="genel">Genel • Sade & Net</option>
+            <option value="sayisal">Sayısal • Formüllü & Doğrulamalı</option>
+            <option value="sozel">Sözel / Tarih • Şık Analizli</option>
+            <option value="dil">Yabancı Dil • Çeviri & Gramer</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="questionText">Soru Metni veya Ek Not (steğe bağlı)</label>
+      <textarea id="questionText" placeholder="Fotoğraf yüklemeden soruyu buraya yazabilir veya fotoğraf için ek not düşebilirsin..."></textarea>
+
+      <label class="check-row">
+        <input type="checkbox" id="hintModeCheck" />
+        <span>🧠 Kademeli pucu Modu (Önce sadece ipucu ver, cevabı gizle)</span>
+      </label>
+
+      <div class="row" style="margin-top:12px;">
+        <button class="btn" id="solveBtn" type="button">✨ Soruyu Çöz</button>
+      </div>
+    </section>
+
+    <!-- Sonuç Kartı -->
+    <section class="card" id="resultCard">
+      <div class="row" style="align-items:center; justify-content:space-between; margin-bottom:10px;">
+        <strong>Çözüm</strong>
+        <div class="res-toolbar">
+          <button class="icon-btn" id="speakBtn" type="button">🔊 Dinle</button>
+          <button class="icon-btn" id="challengeShareBtn" type="button" style="background:var(--warn);">⚔️ Meydan Oku</button>
+          <button class="icon-btn" id="shareBtn" type="button">📤 Paylaş</button>
+          <button class="icon-btn" id="copyBtn" type="button">📋 Kopyala</button>
+        </div>
+      </div>
+      <div id="resultBody"></div>
+
+      <div class="row" id="revealFullWrap" style="display:none; margin-top:12px;">
+        <button class="btn warn" id="revealFullBtn" type="button">🔓 Tam Çözümü Göster</button>
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <button class="btn success" id="practiceBtn" type="button">🔁 Benzer Soru Üret (+15 XP)</button>
+      </div>
+
+      <div id="practiceWrap">
+        <strong style="color:var(--primary);">🔁 Pekiştirme Sorusu</strong>
+        <div id="practiceBody" style="margin-top:6px;"></div>
+        <button class="btn secondary" id="togglePracticeAnsBtn" type="button" style="margin-top:10px; padding:8px;">👁️ Cevabı ve Çözümü Göster</button>
+        <div id="practiceAnswerBox"></div>
+      </div>
+
+      <div id="followupWrap">
+        <strong style="font-size:.9rem; color:var(--muted);">💬 Anlamadığın Yeri Sor</strong>
+        <div id="followupThread" style="margin-top:8px;"></div>
+        <div class="fu-row">
+          <button class="btn secondary" id="micBtn" type="button" title="Sesli Sor">🎙️</button>
+          <input type="text" id="followupInput" placeholder="Örn: 2. adımda neden 2x yazdık?" />
+          <button class="btn" id="followupBtn" type="button">Sor</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hata Defteri & Geçmiş -->
+    <section class="card">
+      <div class="row" style="align-items:center; justify-content:space-between;">
+        <strong>📂 Hata Defteri & Geçmiş</strong>
+        <div class="row" style="gap:6px;">
+          <button class="icon-btn" id="printPdfBtn" type="button" style="background:var(--primary); font-size:.76rem; padding:5px 10px;">📄 PDF / Yazdır</button>
+          <button class="icon-btn" id="clearHistBtn" type="button" style="background:var(--danger); font-size:.76rem; padding:5px 10px;">Temizle</button>
+        </div>
+      </div>
+      <div class="filter-bar">
+        <select id="filterSubject">
+          <option value="ALL">Tüm Dersler</option>
+          <option value="Matematik">Matematik</option>
+          <option value="Geometri">Geometri</option>
+          <option value="Fizik">Fizik</option>
+          <option value="Kimya">Kimya</option>
+          <option value="Biyoloji">Biyoloji</option>
+          <option value="Tarih">Tarih</option>
+          <option value="Türkçe">Türkçe</option>
+          <option value="ngilizce">ngilizce</option>
+          <option value="Diğer">Diğer</option>
+        </select>
+        <button class="fav-toggle" id="favOnlyBtn" type="button">⭐ Sadece Favoriler</button>
+      </div>
+      <div id="historyList"><div class="history-meta">Henüz kayıtlı çözüm yok.</div></div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div>© 2026 <strong>Oğuz Bulut</strong> • AI Soru Çözücü. Tüm hakları saklıdır.</div>
+  </footer>
+
+  <!-- PDF / Yazdırma Alanı -->
+  <div id="printArea"></div>
+
+  <!-- Profil Modalı -->
+  <div class="modal-bg" id="profileModal">
+    <div class="modal">
+      <h2>👤 Profil Bilgileri</h2>
+      <img id="profImgPreview" class="avatar-preview" alt="Profil Fotoğrafı" style="display:none;" />
+      <div class="row" style="margin-bottom:10px;">
+        <button class="btn secondary" id="pickProfPhotoBtn" type="button" style="padding:8px;">📷 Fotoğraf Seç</button>
+        <button class="btn danger" id="removeProfPhotoBtn" type="button" style="padding:8px; flex:0 0 auto; min-width:90px;">Kaldır</button>
+      </div>
+      <input type="file" id="profPhotoInput" accept="image/*" hidden />
+      <label for="profFirstName">sim</label>
+      <input type="text" id="profFirstName" placeholder="Örn: Ali" />
+      <label for="profLastName">Soyisim</label>
+      <input type="text" id="profLastName" placeholder="Örn: Yılmaz" />
+      <div class="row" style="margin-top:16px;">
+        <button class="btn" id="saveProfileBtn" type="button">Kaydet</button>
+        <button class="btn secondary" id="closeProfileBtn" type="button">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ayarlar Modalı -->
+  <div class="modal-bg" id="settingsModal">
+    <div class="modal">
+      <h2>⚙️ Ayarlar</h2>
+      <label for="apiKeyInput">Gemini API Anahtarı (AIza...)</label>
+      <input type="password" id="apiKeyInput" placeholder="AIzaSy..." autocomplete="off" />
+      <label for="modelSelect">Gemini Modeli</label>
+      <select id="modelSelect">
+        <option value="gemini-3.8-flash">gemini-3.8-flash (En Yeni & Gelişmiş)</option>
+        <option value="gemini-2.5-flash">gemini-2.5-flash (Hızlı & Dengeli)</option>
+      </select>
+      <label for="dailyGoalInput">Günlük Soru Hedefi</label>
+      <input type="number" id="dailyGoalInput" min="1" max="200" value="15" />
+      <div class="row" style="margin-top:16px;">
+        <button class="btn" id="saveSettingsBtn" type="button">Kaydet</button>
+        <button class="btn secondary" id="closeSettingsBtn" type="button">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kırpma & Döndürme Modalı -->
+  <div class="modal-bg" id="cropModal">
+    <div class="modal">
+      <h2>✂️ Soruyu Kırp ve Döndür</h2>
+      <div class="crop-box"><img id="cropImg" alt="Kırpma Alanı" /></div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn secondary" id="rotateLeftBtn" type="button">↺ Sola</button>
+        <button class="btn secondary" id="rotateRightBtn" type="button">↻ Sağa</button>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn success" id="applyCropBtn" type="button">✓ Uygula</button>
+        <button class="btn secondary" id="cancelCropBtn" type="button">ptal</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const KEY_API = 'ai_soru_api_key';
+    const KEY_MODEL = 'ai_soru_model';
+    const KEY_HIST = 'ai_soru_history';
+    const KEY_THEME = 'ai_soru_theme';
+    const KEY_STATS = 'ai_soru_stats';
+    const KEY_PROFILE = 'ai_soru_profile';
+    let tempProfilePhoto = null;
+
+    let imageBase64 = null;
+    let imageMime = null;
+    let currentDataUrl = null;
+    let cropper = null;
+    let lastRawAnswer = '';
+    let lastQuestionTitle = '';
+    let chatContext = [];
+    let favOnly = false;
+    let isSpeaking = false;
+
+    // Pomodoro durumu
+    let pomoSeconds = 25 * 60;
+    let pomoTimer = null;
+
+    function showToast(msg) {
+      const t = el('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => { t.style.display = 'none'; }, 2400);
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function renderMarkdownAndMath(targetEl, rawText) {
+      let html = escapeHtml(rawText)
+        .replace(/^###\s+(.+)$/gm, '<h3>$1</h3>')
+        .replace(/^##\s+(.+)$/gm, '<h3>$1</h3>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+      targetEl.innerHTML = html;
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(targetEl, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false },
+            { left: '\\[', right: '\\]', display: true },
+            { left: '\\(', right: '\\)', display: false }
+          ],
+          throwOnError: false, strict: false
+        });
+      }
+    }
+
+    function renderResult(rawText) {
+      lastRawAnswer = rawText || '';
+      renderMarkdownAndMath(el('resultBody'), lastRawAnswer);
+      el('resultCard').style.display = 'block';
+    }
+
+    function getActiveModel() {
+      let m = localStorage.getItem(KEY_MODEL) || 'gemini-3.8-flash';
+      if (m === 'gemini-2.5-pro') { m = 'gemini-3.8-flash'; localStorage.setItem(KEY_MODEL, m); }
+      return m;
+    }
+
+    function updateBanner() {
+      const hasKey = !!(localStorage.getItem(KEY_API) || '').trim();
+      el('apiBanner').style.display = hasKey ? 'none' : 'block';
+    }
+
+    /* --- XP, Seri, Rütbe & Günlük Hedef --- */
+    function todayStr() { return new Date().toISOString().slice(0, 10); }
+    function loadStats() {
+      try {
+        return JSON.parse(localStorage.getItem(KEY_STATS) || '{}');
+      } catch { return {}; }
+    }
+    function getRank(xp) {
+      if (xp >= 1000) return '👑 Efsane';
+      if (xp >= 500) return '🎓 Bilgin';
+      if (xp >= 250) return '⚡ Usta';
+      if (xp >= 100) return '📘 Kalfa';
+      return '🌱 Çırak';
+    }
+    function addProgress(xpGain, countQuestion) {
+      const st = loadStats();
+      const today = todayStr();
+      const yest = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      st.xp = (st.xp || 0) + xpGain;
+      st.goal = st.goal || 15;
+      if (st.lastDate !== today) {
+        st.streak = (st.lastDate === yest) ? ((st.streak || 0) + 1) : 1;
+        st.todayCount = 0;
+        st.lastDate = today;
+      }
+      if (countQuestion) st.todayCount = (st.todayCount || 0) + 1;
+      localStorage.setItem(KEY_STATS, JSON.stringify(st));
+      renderStats();
+    }
+    function renderStats() {
+      const st = loadStats();
+      const today = todayStr();
+      const xp = st.xp || 0;
+      const goal = st.goal || 15;
+      const todayCount = (st.lastDate === today) ? (st.todayCount || 0) : 0;
+      const streak = st.streak || 0;
+      el('statXp').textContent = xp + ' XP';
+      el('statRank').textContent = getRank(xp);
+      el('statStreak').textContent = streak + ' Gün';
+      el('statToday').textContent = `${todayCount} / ${goal}`;
+      el('goalBar').style.width = Math.min(100, Math.round((todayCount / goal) * 100)) + '%';
+    }
+
+    /* --- Pomodoro --- */
+    function updatePomoUI() {
+      const m = String(Math.floor(pomoSeconds / 60)).padStart(2, '0');
+      const s = String(pomoSeconds % 60).padStart(2, '0');
+      el('pomoDisplay').textContent = `${m}:${s}`;
+    }
+    el('pomoStartBtn').onclick = () => {
+      if (pomoTimer) {
+        clearInterval(pomoTimer); pomoTimer = null;
+        el('pomoStartBtn').textContent = '▶ Başlat';
+        return;
+      }
+      el('pomoStartBtn').textContent = '⏸ Duraklat';
+      pomoTimer = setInterval(() => {
+        pomoSeconds--;
+        updatePomoUI();
+        if (pomoSeconds <= 0) {
+          clearInterval(pomoTimer); pomoTimer = null;
+          el('pomoStartBtn').textContent = '▶ Başlat';
+          addProgress(25, false);
+          showToast('🎉 Pomodoro bitti! +25 XP kazandın.');
+          pomoSeconds = 25 * 60;
+          updatePomoUI();
+        }
+      }, 1000);
+    };
+    el('pomoResetBtn').onclick = () => {
+      if (pomoTimer) { clearInterval(pomoTimer); pomoTimer = null; }
+      el('pomoStartBtn').textContent = '▶ Başlat';
+      pomoSeconds = 25 * 60;
+      updatePomoUI();
+    };
+
+    /* --- Geçmiş & Hata Defteri --- */
+    function loadHistory() {
+      try { return JSON.parse(localStorage.getItem(KEY_HIST) || '[]'); } catch { return []; }
+    }
+    function saveHistory(item) {
+      const list = loadHistory();
+      list.unshift(item);
+      localStorage.setItem(KEY_HIST, JSON.stringify(list.slice(0, 40)));
+      renderHistory();
+    }
+    function getFilteredHistory() {
+      const list = loadHistory();
+      const subFilter = el('filterSubject').value;
+      return list
+        .map((it, idx) => ({ ...it, _idx: idx }))
+        .filter((it) => (subFilter === 'ALL' || (it.subject || 'Diğer') === subFilter) && (!favOnly || it.fav));
+    }
+    function renderHistory() {
+      const filtered = getFilteredHistory();
+      const box = el('historyList');
+      if (!filtered.length) {
+        box.innerHTML = '<div class="history-meta">Bu filtrede kayıtlı çözüm yok.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      filtered.forEach((it) => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+
+        const favBtn = document.createElement('button');
+        favBtn.className = 'icon-btn';
+        favBtn.style.background = it.fav ? '#f59e0b' : '#94a3b8';
+        favBtn.textContent = it.fav ? '⭐' : '☆';
+        favBtn.onclick = () => {
+          const cur = loadHistory();
+          cur[it._idx].fav = !cur[it._idx].fav;
+          localStorage.setItem(KEY_HIST, JSON.stringify(cur));
+          renderHistory();
+        };
+
+        const title = document.createElement('div');
+        title.className = 'history-title';
+        title.innerHTML = `<span class="badge">${escapeHtml(it.subject || 'Genel')}</span>${escapeHtml(it.title)}<div class="history-meta">${it.date}</div>`;
+        title.onclick = () => {
+          lastQuestionTitle = it.title;
+          renderResult(it.answer);
+          el('revealFullWrap').style.display = 'none';
+          chatContext = [{ role: 'model', parts: [{ text: it.answer }] }];
+          el('followupThread').innerHTML = '';
+          el('followupWrap').style.display = 'block';
+          el('practiceWrap').style.display = 'none';
+          window.scrollTo({ top: el('resultCard').offsetTop - 70, behavior: 'smooth' });
+        };
+
+        const del = document.createElement('button');
+        del.className = 'icon-btn';
+        del.style.background = '#64748b';
+        del.textContent = '✕';
+        del.onclick = () => {
+          const cur = loadHistory();
+          cur.splice(it._idx, 1);
+          localStorage.setItem(KEY_HIST, JSON.stringify(cur));
+          renderHistory();
+        };
+
+        div.appendChild(favBtn);
+        div.appendChild(title);
+        div.appendChild(del);
+        box.appendChild(div);
+      });
+    }
+
+    /* --- PDF / Yazdır --- */
+    el('printPdfBtn').onclick = () => {
+      const items = getFilteredHistory();
+      if (!items.length) { showToast('Yazdırılacak kayıt yok.'); return; }
+      const area = el('printArea');
+      const _p = loadProfile(); const _ad = [_p.first, _p.last].filter(Boolean).join(" "); area.innerHTML = `<h2>${_ad ? escapeHtml(_ad) + " - " : ""}Hata Defteri (${new Date().toLocaleDateString('tr-TR')})</h2>`;
+      items.forEach((it, i) => {
+        const block = document.createElement('div');
+        block.className = 'print-item';
+        block.innerHTML = `<h3>${i + 1}. [${escapeHtml(it.subject || 'Genel')}] ${escapeHtml(it.title)}</h3><div class="p-body"></div>`;
+        renderMarkdownAndMath(block.querySelector('.p-body'), it.answer);
+        area.appendChild(block);
+      });
+      setTimeout(() => window.print(), 200);
+    };
+
+    /* --- Meydan Okuma Linki (Oluşturma & Açma) --- */
+    function checkIncomingChallenge() {
+      if (!location.hash.startsWith('#challenge=')) return;
+      try {
+        const b64 = decodeURIComponent(location.hash.slice('#challenge='.length));
+        const obj = JSON.parse(decodeURIComponent(escape(atob(b64))));
+        renderMarkdownAndMath(el('challengeBody'), `**Soru / Konu:** ${obj.q}\n\nÖnce kendin çözmeyi dene, hazırsan aşağıdaki butondan AI çözümünü aç!`);
+        renderMarkdownAndMath(el('challengeAns'), obj.a);
+        el('challengeCard').style.display = 'block';
+      } catch {}
+    }
+    el('revealChallengeBtn').onclick = () => { el('challengeAns').style.display = 'block'; el('revealChallengeBtn').style.display = 'none'; };
+    el('closeChallengeBtn').onclick = () => { el('challengeCard').style.display = 'none'; history.replaceState(null, '', location.pathname); };
+
+    el('challengeShareBtn').onclick = async () => {
+      if (!lastRawAnswer) return;
+      const payload = { q: lastQuestionTitle || 'Soru Meydan Okuması', a: lastRawAnswer.slice(0, 1400) };
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+      const url = `${location.origin}${location.pathname}#challenge=${encodeURIComponent(encoded)}`;
+      const msg = `⚔️ Bu soruyu çözebilir misin? Önce kendin dene, sonra AI çözümünü gör:\n${url}`;
+      if (navigator.share) {
+        try { await navigator.share({ title: 'Soru Meydan Okuması', text: msg }); return; } catch {}
+      }
+      await navigator.clipboard.writeText(msg);
+      showToast('Meydan okuma linki kopyalandı!');
+    };
+
+    /* --- Fotoğraf Yükleme & Kırpma --- */
+    function setImageFromDataUrl(dataUrl, mime) {
+      currentDataUrl = dataUrl;
+      imageMime = mime || 'image/jpeg';
+      imageBase64 = dataUrl.split(',')[1];
+      el('previewImg').src = dataUrl;
+      el('previewWrap').style.display = 'block';
+    }
+    function openCropModal() {
+      if (!currentDataUrl) return;
+      el('cropImg').src = currentDataUrl;
+      el('cropModal').style.display = 'flex';
+      if (cropper) { cropper.destroy(); cropper = null; }
+      setTimeout(() => {
+        if (typeof Cropper === 'function') {
+          cropper = new Cropper(el('cropImg'), { viewMode: 1, autoCropArea: 0.9, responsive: true });
+        }
+      }, 60);
+    }
+    function handleFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => { setImageFromDataUrl(e.target.result, file.type || 'image/jpeg'); openCropModal(); };
+      reader.readAsDataURL(file);
+    }
+
+    /* --- Gemini API Çağrısı --- */
+    async function callGemini(contents) {
+      const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+      const model = getActiveModel();
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents })
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'API hatası (' + res.status + ')');
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || 'Yanıt alınamadı.';
+    }
+
+    function getModePrompt(mode, isHint) {
+      if (isHint) {
+        return 'Şimdilik sorunun kesin cevabını ve tam çözümünü VERME. Öğrencinin kendisinin çözebilmesi için sadece:\n### 💡 Kilit pucu\n(Kullanılacak formül, yöntem veya ilk adım hakkında 2-3 kısa cümle, gerekirse LaTeX kullan)';
+      }
+      const ortakFormat = 'Yanıtı bir öğrencinin kolayca anlayacağı sade, net ve düzenli bir Türkçe ile şu başlıkları kullanarak yaz:\n### 📌 Soruda Ne steniyor?\n(1-2 kısa cümle)\n### 📝 Adım Adım Çözüm\n(Numaralı, kısa ve anlaşılır adımlar)\n### ✅ Doğru Cevap\n(Net sonuç ve varsa 1 cümlelik kritik ipucu)';
+      if (mode === 'sozel') return ortakFormat + '\n\nNot: Diğer şıkların neden yanlış olduğunu tek cümlelik kısa maddelerle ekle, gereksiz uzun anlatım yapma.';
+      if (mode === 'sayisal') return ortakFormat + '\n\nNot: Çözümde tüm kökleri, geometrik/mantıksal şartları ve sorunun tam olarak ne istediğini (toplam, fark, en büyük/en küçük vb.) mutlaka doğrula; geçerli kökleri yanlışlıkla eleme. Kullanılan temel formülü belirt ve tüm matematiksel ifadeleri LaTeX ($...$ veya $$...$$) ile yaz.';
+      if (mode === 'dil') return ortakFormat + '\n\nNot: Cümlenin kısa çevirisini ve belirleyici kelime/gramer ipucunu netçe göster.';
+      return ortakFormat + '\n\nNot: Gerekiyorsa formülleri LaTeX ($...$ veya $$...$$) ile yaz, laf kalabalığı yapma.';
+    }
+
+    async function solveQuestion(forceFull = false) {
+      const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+      if (!apiKey) { el('settingsModal').style.display = 'flex'; showToast('Önce Gemini API anahtarını gir.'); return; }
+      const qText = el('questionText').value.trim();
+      if (!imageBase64 && !qText) { showToast('Fotoğraf yükle veya soru metni yaz.'); return; }
+
+      const isHint = !forceFull && el('hintModeCheck').checked;
+      const mode = el('modeSelect').value;
+      const subject = el('subjectSelect').value;
+      const btn = forceFull ? el('revealFullBtn') : el('solveBtn');
+      const oldTxt = btn.textContent;
+      btn.disabled = true; btn.textContent = '⏳ Hazırlanıyor...';
+      el('practiceWrap').style.display = 'none';
+
+      const parts = [{ text: getModePrompt(mode, isHint) + (qText ? '\n\nSoru / Not:\n' + qText : '') }];
+      if (imageBase64) parts.push({ inline_data: { mime_type: imageMime, data: imageBase64 } });
+
+      try {
+        const answer = await callGemini([{ parts }]);
+        lastQuestionTitle = qText ? qText.slice(0, 44) : 'Fotoğraflı Soru';
+        renderResult(answer);
+        el('revealFullWrap').style.display = isHint ? 'flex' : 'none';
+        chatContext = [
+          { role: 'user', parts },
+          { role: 'model', parts: [{ text: answer }] }
+        ];
+        el('followupThread').innerHTML = '';
+        el('followupWrap').style.display = 'block';
+
+        if (!isHint) {
+          saveHistory({ title: lastQuestionTitle, subject, mode, fav: false, date: new Date().toLocaleString('tr-TR'), answer });
+          addProgress(10, true);
+          showToast('Çözüm hazır! +10 XP');
+        } else {
+          showToast('pucu hazır! Önce kendin dene.');
+        }
+      } catch (err) {
+        renderResult('⚠️ API Hatası:\n\n' + err.message);
+        showToast('Hata oluştu');
+      } finally {
+        btn.disabled = false; btn.textContent = oldTxt;
+      }
+    }
+
+    /* --- Benzer Soru Üret --- */
+    async function generatePractice() {
+      if (!lastRawAnswer) return;
+      const btn = el('practiceBtn');
+      btn.disabled = true; btn.textContent = '⏳ Benzer soru hazırlanıyor...';
+      const prompt = 'Az önce çözdüğün bu sorunun mantığında, sayıları veya kurgusu değiştirilmiş 1 adet yeni pekiştirme sorusu üret. Yanıtını tam olarak şu ayraçla ikiye böl:\n[SORU]\n(Yeni soru metni, gerekiyorsa şıklar)\n[COZUM]\n(Kısa çözüm ve doğru cevap, LaTeX kullanabilirsin)';
+      try {
+        const ctx = chatContext.length ? [...chatContext, { role: 'user', parts: [{ text: prompt }] }] : [{ role: 'user', parts: [{ text: lastRawAnswer + '\n\n' + prompt }] }];
+        const text = await callGemini(ctx);
+        const parts = text.split('[COZUM]');
+        renderMarkdownAndMath(el('practiceBody'), (parts[0] || text).replace('[SORU]', '').trim());
+        renderMarkdownAndMath(el('practiceAnswerBox'), (parts[1] || 'Çözüm ayrıştırılamadı.').trim());
+        el('practiceAnswerBox').style.display = 'none';
+        el('togglePracticeAnsBtn').textContent = '👁️ Cevabı ve Çözümü Göster';
+        el('practiceWrap').style.display = 'block';
+        addProgress(15, false);
+        showToast('Pekiştirme sorusu hazır! +15 XP');
+      } catch (err) {
+        showToast('Hata: ' + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = '🔁 Benzer Soru Üret (+15 XP)';
+      }
+    }
+
+    /* --- Takip Sorusu --- */
+    async function askFollowup() {
+      const q = el('followupInput').value.trim();
+      if (!q) return;
+      const btn = el('followupBtn');
+      const thread = el('followupThread');
+      btn.disabled = true; btn.textContent = '...';
+
+      const uDiv = document.createElement('div');
+      uDiv.className = 'fu-msg fu-user';
+      uDiv.textContent = 'Sen: ' + q;
+      thread.appendChild(uDiv);
+      el('followupInput').value = '';
+
+      const fuPrompt = 'Öğrencinin takip sorusunu önceki çözüme dayanarak çok kısa, sade ve anlaşılır Türkçe ile yanıtla. Gerekirse LaTeX ($...$ veya $$...$$) kullan:\n\n' + q;
+      chatContext.push({ role: 'user', parts: [{ text: fuPrompt }] });
+
+      try {
+        const reply = await callGemini(chatContext);
+        chatContext.push({ role: 'model', parts: [{ text: reply }] });
+        const aDiv = document.createElement('div');
+        aDiv.className = 'fu-msg fu-ai';
+        renderMarkdownAndMath(aDiv, reply);
+        thread.appendChild(aDiv);
+      } catch (err) {
+        chatContext.pop();
+        showToast('Hata: ' + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Sor';
+      }
+    }
+
+    /* --- Sesli Okuma, Mikrofon & Paylaş --- */
+    function toggleSpeak() {
+      if (!('speechSynthesis' in window)) { showToast('Tarayıcı sesli okumayı desteklemiyor.'); return; }
+      if (isSpeaking) { window.speechSynthesis.cancel(); isSpeaking = false; el('speakBtn').textContent = '🔊 Dinle'; return; }
+      const cleanText = lastRawAnswer.replace(/[#*$\\]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!cleanText) return;
+      const utt = new SpeechSynthesisUtterance(cleanText);
+      utt.lang = 'tr-TR';
+      utt.onend = () => { isSpeaking = false; el('speakBtn').textContent = '🔊 Dinle'; };
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utt);
+      isSpeaking = true;
+      el('speakBtn').textContent = '⏹️ Durdur';
+    }
+    function startMic() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { showToast('Bu tarayıcı sesli dikteyi desteklemiyor.'); return; }
+      const rec = new SR();
+      rec.lang = 'tr-TR';
+      el('micBtn').textContent = '🔴';
+      rec.onresult = (e) => { el('followupInput').value = e.results[0][0].transcript; };
+      rec.onerror = () => showToast('Ses algılanamadı.');
+      rec.onend = () => { el('micBtn').textContent = '🎙️'; };
+      rec.start();
+    }
+    async function shareSolution() {
+      if (!lastRawAnswer) return;
+      if (navigator.share) { try { await navigator.share({ title: 'AI Soru Çözümü', text: lastRawAnswer }); return; } catch {} }
+      window.open('https://wa.me/?text=' + encodeURIComponent(lastRawAnswer), '_blank');
+    }
+
+    /* --- Olay Dinleyicileri --- */
+    el('camBtn').onclick = () => el('camInput').click();
+    el('galBtn').onclick = () => el('galInput').click();
+    el('camInput').onchange = (e) => handleFile(e.target.files[0]);
+    el('galInput').onchange = (e) => handleFile(e.target.files[0]);
+    el('openCropBtn').onclick = openCropModal;
+    el('rotateLeftBtn').onclick = () => cropper && cropper.rotate(-90);
+    el('rotateRightBtn').onclick = () => cropper && cropper.rotate(90);
+    el('cancelCropBtn').onclick = () => { if (cropper) { cropper.destroy(); cropper = null; } el('cropModal').style.display = 'none'; };
+    el('applyCropBtn').onclick = () => {
+      if (cropper) {
+        const canvas = cropper.getCroppedCanvas({ maxWidth: 1600, maxHeight: 1600 });
+        if (canvas) setImageFromDataUrl(canvas.toDataURL('image/jpeg', 0.88), 'image/jpeg');
+        cropper.destroy(); cropper = null;
+      }
+      el('cropModal').style.display = 'none';
+      showToast('Fotoğraf kırpıldı.');
+    };
+    el('clearImgBtn').onclick = () => {
+      imageBase64 = null; imageMime = null; currentDataUrl = null;
+      el('camInput').value = ''; el('galInput').value = '';
+      el('previewWrap').style.display = 'none';
+    };
+
+    el('solveBtn').onclick = () => solveQuestion(false);
+    el('revealFullBtn').onclick = () => solveQuestion(true);
+    el('practiceBtn').onclick = generatePractice;
+    el('togglePracticeAnsBtn').onclick = () => {
+      const box = el('practiceAnswerBox');
+      const open = box.style.display === 'block';
+      box.style.display = open ? 'none' : 'block';
+      el('togglePracticeAnsBtn').textContent = open ? '👁️ Cevabı ve Çözümü Göster' : '🙈 Cevabı Gizle';
+    };
+    el('followupBtn').onclick = askFollowup;
+    el('followupInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') askFollowup(); });
+    el('speakBtn').onclick = toggleSpeak;
+    el('micBtn').onclick = startMic;
+    el('shareBtn').onclick = shareSolution;
+    el('copyBtn').onclick = async () => { await navigator.clipboard.writeText(lastRawAnswer); showToast('Çözüm kopyalandı.'); };
+
+    el('filterSubject').onchange = renderHistory;
+    el('favOnlyBtn').onclick = () => { favOnly = !favOnly; el('favOnlyBtn').classList.toggle('active', favOnly); renderHistory(); };
+    el('clearHistBtn').onclick = () => { localStorage.removeItem(KEY_HIST); renderHistory(); showToast('Geçmiş temizlendi.'); };
+
+    el('settingsBtn').onclick = () => {
+      const st = loadStats();
+      el('apiKeyInput').value = localStorage.getItem(KEY_API) || '';
+      el('modelSelect').value = getActiveModel();
+      el('dailyGoalInput').value = st.goal || 15;
+      el('settingsModal').style.display = 'flex';
+    };
+    el('apiBanner').onclick = () => el('settingsBtn').click();
+    el('closeSettingsBtn').onclick = () => { el('settingsModal').style.display = 'none'; };
+    el('saveSettingsBtn').onclick = () => {
+      localStorage.setItem(KEY_API, el('apiKeyInput').value.trim());
+      localStorage.setItem(KEY_MODEL, el('modelSelect').value);
+      const st = loadStats();
+      st.goal = Math.max(1, parseInt(el('dailyGoalInput').value, 10) || 15);
+      localStorage.setItem(KEY_STATS, JSON.stringify(st));
+      el('settingsModal').style.display = 'none';
+      updateBanner();
+      renderStats();
+      showToast('Ayarlar kaydedildi.');
+    };
+    el('themeBtn').onclick = () => {
+      document.body.classList.toggle('dark');
+      localStorage.setItem(KEY_THEME, document.body.classList.contains('dark') ? 'dark' : 'light');
+    };
+
+    // Başlangıç
+    if (localStorage.getItem(KEY_THEME) === 'dark') document.body.classList.add('dark');
+    updateBanner();
+    renderStats();
+    renderHistory();
+    /* --- Profil (sim Soyisim + Fotoğraf) --- */
+    function loadProfile() {
+      try { return JSON.parse(localStorage.getItem(KEY_PROFILE) || '{}'); } catch { return {}; }
+    }
+    function renderProfile() {
+      const p = loadProfile();
+      const full = [p.first, p.last].filter(Boolean).join(' ').trim();
+      el('profileFullName').textContent = full || 'Öğrenci Profili';
+      el('profileHint').textContent = full ? 'Profili düzenlemek için dokun' : 'sim ve fotoğraf eklemek için dokun';
+      const av = el('avatarCircle');
+      if (p.photo) {
+        av.innerHTML = `<img src="${p.photo}" alt="Profil" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" />`;
+      } else {
+        const initials = full ? full.split(/\s+/).map(w => w[0]).slice(0,2).join('').toUpperCase() : '👤';
+        av.textContent = initials;
+      }
+    }
+    function openProfileModal() {
+      const p = loadProfile();
+      el('profFirstName').value = p.first || '';
+      el('profLastName').value = p.last || '';
+      tempProfilePhoto = p.photo || null;
+      if (tempProfilePhoto) {
+        el('profImgPreview').src = tempProfilePhoto;
+        el('profImgPreview').style.display = 'block';
+      } else {
+        el('profImgPreview').style.display = 'none';
+      }
+      el('profileModal').style.display = 'flex';
+    }
+    el('openProfileArea').onclick = openProfileModal;
+    el('editProfileBtn').onclick = openProfileModal;
+    el('closeProfileBtn').onclick = () => { el('profileModal').style.display = 'none'; };
+    el('pickProfPhotoBtn').onclick = () => el('profPhotoInput').click();
+    el('removeProfPhotoBtn').onclick = () => {
+      tempProfilePhoto = null;
+      el('profImgPreview').style.display = 'none';
+      el('profPhotoInput').value = '';
+    };
+    el('profPhotoInput').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const size = 180;
+          const canvas = document.createElement('canvas');
+          canvas.width = size; canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          tempProfilePhoto = canvas.toDataURL('image/jpeg', 0.82);
+          el('profImgPreview').src = tempProfilePhoto;
+          el('profImgPreview').style.display = 'block';
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+    el('saveProfileBtn').onclick = () => {
+      const profile = {
+        first: el('profFirstName').value.trim(),
+        last: el('profLastName').value.trim(),
+        photo: tempProfilePhoto
+      };
+      localStorage.setItem(KEY_PROFILE, JSON.stringify(profile));
+      el('profileModal').style.display = 'none';
+      renderProfile();
+      showToast('Profil kaydedildi.');
+    };
+
+    renderProfile();
+    checkIncomingChallenge();
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    // Açılış ekranını yükleme tamamlanınca kapat
+    (function hideSplash() {
+      const sp = document.getElementById('splashScreen');
+      if (!sp) return;
+      const close = () => sp.classList.add('hide');
+      window.addEventListener('load', () => setTimeout(close, 350));
+      setTimeout(close, 1800);
+    })();
+  </script>
+</body>
+</html>
