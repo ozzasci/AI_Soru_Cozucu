@@ -564,6 +564,10 @@
       <input type="file" id="keyFileInput" accept="image/*,application/pdf" hidden />
       <label for="stuInput">Öğrenci Cevapları (Boşlar için - veya * koy)</label>
       <input type="text" id="stuInput" placeholder="Örn: AB-DEAB*DE" style="text-transform:uppercase; letter-spacing:2px;" />
+      <div class="row" style="margin-top:6px;">
+        <button class="btn secondary" id="readStuFileBtn" type="button" style="padding:7px 10px; font-size:.83rem;">📷 Optik Formdan Öğrenci Cevaplarını Oku</button>
+      </div>
+      <input type="file" id="stuFileInput" accept="image/*,application/pdf" hidden />
       <div class="row" style="margin-top:10px;">
         <button class="btn" id="calcNetBtn" type="button">📊 Karşılaştır ve Hesapla</button>
       </div>
@@ -1395,6 +1399,58 @@
       reader.readAsDataURL(file);
     };
 
+    /* --- Optik Form Fotoğrafı / PDF'ten Öğrenci Cevaplarını Okuma --- */
+    el('readStuFileBtn').onclick = () => {
+      const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+      if (!apiKey) { el('settingsModal').style.display = 'flex'; showToast('Önce Gemini API anahtarını gir.'); return; }
+      el('stuFileInput').click();
+    };
+
+    el('stuFileInput').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const btn = el('readStuFileBtn');
+      const oldTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Optik form okunuyor...';
+
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const dataUrl = ev.target.result;
+          const base64 = dataUrl.split(',')[1];
+          const mime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+          const ders = el('evalSubject').value;
+          const keyLen = el('keyInput').value.toUpperCase().replace(/[^A-E]/g, '').length;
+          const soruBilgisi = keyLen > 0 ? `Toplam ${keyLen} soru vardır.` : '';
+
+          const prompt = `Bu görseldeki veya PDF'teki optik cevap formunda öğrencinin işaretlediği (karaladığı) şıkları sırasıyla oku. Eğer formda birden fazla ders sütunu varsa sadece "${ders}" dersine ait sütunu oku; tek bir sütun/test varsa tamamını oku. ${soruBilgisi} Boş bırakılan veya birden fazla şıkkı karalanan sorular için mutlaka tire (-) koy. SADECE A, B, C, D, E ve - karakterlerini bitişik olarak yaz. Başka hiçbir açıklama, sayı veya boşluk yazma. Örnek çıktı: AB-DE-BCDE`;
+
+          const text = await callGemini([{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mime, data: base64 } }
+            ]
+          }]);
+
+          const clean = (text || '').toUpperCase().replace(/[^A-E\-]/g, '');
+          if (!clean.length) {
+            showToast('Optik form okunamadı, daha net ve düz bir fotoğraf dene.');
+          } else {
+            el('stuInput').value = clean;
+            showToast(`${clean.length} soruluk öğrenci cevabı okundu!`);
+          }
+        } catch (err) {
+          showToast('Okuma hatası: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = oldTxt;
+          el('stuFileInput').value = '';
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
     renderNetTable();
       showToast(`${subject}: ${net.toFixed(2)} net kaydedildi!`);
     };
@@ -1451,6 +1507,58 @@
       reader.readAsDataURL(file);
     };
 
+    /* --- Optik Form Fotoğrafı / PDF'ten Öğrenci Cevaplarını Okuma --- */
+    el('readStuFileBtn').onclick = () => {
+      const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+      if (!apiKey) { el('settingsModal').style.display = 'flex'; showToast('Önce Gemini API anahtarını gir.'); return; }
+      el('stuFileInput').click();
+    };
+
+    el('stuFileInput').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const btn = el('readStuFileBtn');
+      const oldTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Optik form okunuyor...';
+
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const dataUrl = ev.target.result;
+          const base64 = dataUrl.split(',')[1];
+          const mime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+          const ders = el('evalSubject').value;
+          const keyLen = el('keyInput').value.toUpperCase().replace(/[^A-E]/g, '').length;
+          const soruBilgisi = keyLen > 0 ? `Toplam ${keyLen} soru vardır.` : '';
+
+          const prompt = `Bu görseldeki veya PDF'teki optik cevap formunda öğrencinin işaretlediği (karaladığı) şıkları sırasıyla oku. Eğer formda birden fazla ders sütunu varsa sadece "${ders}" dersine ait sütunu oku; tek bir sütun/test varsa tamamını oku. ${soruBilgisi} Boş bırakılan veya birden fazla şıkkı karalanan sorular için mutlaka tire (-) koy. SADECE A, B, C, D, E ve - karakterlerini bitişik olarak yaz. Başka hiçbir açıklama, sayı veya boşluk yazma. Örnek çıktı: AB-DE-BCDE`;
+
+          const text = await callGemini([{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mime, data: base64 } }
+            ]
+          }]);
+
+          const clean = (text || '').toUpperCase().replace(/[^A-E\-]/g, '');
+          if (!clean.length) {
+            showToast('Optik form okunamadı, daha net ve düz bir fotoğraf dene.');
+          } else {
+            el('stuInput').value = clean;
+            showToast(`${clean.length} soruluk öğrenci cevabı okundu!`);
+          }
+        } catch (err) {
+          showToast('Okuma hatası: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = oldTxt;
+          el('stuFileInput').value = '';
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
     renderNetTable();
       showToast('Net tablosu sıfırlandı.');
     };
@@ -1498,6 +1606,58 @@
           btn.disabled = false;
           btn.textContent = oldTxt;
           el('keyFileInput').value = '';
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+
+    /* --- Optik Form Fotoğrafı / PDF'ten Öğrenci Cevaplarını Okuma --- */
+    el('readStuFileBtn').onclick = () => {
+      const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+      if (!apiKey) { el('settingsModal').style.display = 'flex'; showToast('Önce Gemini API anahtarını gir.'); return; }
+      el('stuFileInput').click();
+    };
+
+    el('stuFileInput').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const btn = el('readStuFileBtn');
+      const oldTxt = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ Optik form okunuyor...';
+
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const dataUrl = ev.target.result;
+          const base64 = dataUrl.split(',')[1];
+          const mime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+          const ders = el('evalSubject').value;
+          const keyLen = el('keyInput').value.toUpperCase().replace(/[^A-E]/g, '').length;
+          const soruBilgisi = keyLen > 0 ? `Toplam ${keyLen} soru vardır.` : '';
+
+          const prompt = `Bu görseldeki veya PDF'teki optik cevap formunda öğrencinin işaretlediği (karaladığı) şıkları sırasıyla oku. Eğer formda birden fazla ders sütunu varsa sadece "${ders}" dersine ait sütunu oku; tek bir sütun/test varsa tamamını oku. ${soruBilgisi} Boş bırakılan veya birden fazla şıkkı karalanan sorular için mutlaka tire (-) koy. SADECE A, B, C, D, E ve - karakterlerini bitişik olarak yaz. Başka hiçbir açıklama, sayı veya boşluk yazma. Örnek çıktı: AB-DE-BCDE`;
+
+          const text = await callGemini([{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mime, data: base64 } }
+            ]
+          }]);
+
+          const clean = (text || '').toUpperCase().replace(/[^A-E\-]/g, '');
+          if (!clean.length) {
+            showToast('Optik form okunamadı, daha net ve düz bir fotoğraf dene.');
+          } else {
+            el('stuInput').value = clean;
+            showToast(`${clean.length} soruluk öğrenci cevabı okundu!`);
+          }
+        } catch (err) {
+          showToast('Okuma hatası: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = oldTxt;
+          el('stuFileInput').value = '';
         }
       };
       reader.readAsDataURL(file);
