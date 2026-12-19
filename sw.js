@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-soru-cozucu-v19';
+const CACHE_NAME = 'ai-soru-cozucu-v20';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {

@@ -676,6 +676,10 @@
       <input type="text" id="profFirstName" placeholder="Örn: Ali" />
       <label for="profLastName">Soyisim</label>
       <input type="text" id="profLastName" placeholder="Örn: Yılmaz" />
+      <div class="row" style="margin-top:12px;">
+        <button class="btn secondary" id="checkUpdateBtn" type="button" style="padding:9px 12px; font-size:.86rem;">🔄 Güncellemeleri Şimdi Denetle</button>
+      </div>
+      <div id="updateCheckStatus" class="history-meta" style="margin-top:6px; min-height:18px;"></div>
       <div class="row" style="margin-top:16px;">
         <button class="btn" id="saveProfileBtn" type="button">Kaydet</button>
         <button class="btn secondary" id="closeProfileBtn" type="button">Kapat</button>
@@ -696,6 +700,10 @@
       </select>
       <label for="dailyGoalInput">Günlük Soru Hedefi</label>
       <input type="number" id="dailyGoalInput" min="1" max="200" value="15" />
+      <div class="row" style="margin-top:12px;">
+        <button class="btn secondary" id="checkUpdateBtn" type="button" style="padding:9px 12px; font-size:.86rem;">🔄 Güncellemeleri Şimdi Denetle</button>
+      </div>
+      <div id="updateCheckStatus" class="history-meta" style="margin-top:6px; min-height:18px;"></div>
       <div class="row" style="margin-top:16px;">
         <button class="btn" id="saveSettingsBtn" type="button">Kaydet</button>
         <button class="btn secondary" id="closeSettingsBtn" type="button">Kapat</button>
@@ -1724,7 +1732,7 @@
       return false;
     }
 
-    async function checkLatestRelease() {
+    async function checkLatestRelease(options = {}) {
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 5000);
@@ -1737,8 +1745,18 @@
 
         const data = await res.json();
         const latestTag = data.tag_name;
-        if (!latestTag || !isNewerVersion(latestTag, APP_RELEASE_VERSION)) return;
-        if (localStorage.getItem(KEY_DISMISSED_VER) === latestTag) return;
+        if (!latestTag || !isNewerVersion(latestTag, APP_RELEASE_VERSION)) {
+          if (typeof options.onResult === 'function') options.onResult('uptodate', latestTag || APP_RELEASE_VERSION);
+          return;
+        }
+        const ignoreDismissed = Boolean(options.ignoreDismissed);
+        if (!ignoreDismissed && localStorage.getItem(KEY_DISMISSED_VER) === latestTag) {
+          if (typeof options.onResult === 'function') options.onResult('dismissed', latestTag);
+          return;
+        }
+        if (ignoreDismissed) {
+          localStorage.removeItem(KEY_DISMISSED_VER);
+        }
 
         const apkAsset = Array.isArray(data.assets)
           ? data.assets.find((a) => /\.apk$/i.test(a.name || ''))
@@ -1753,7 +1771,9 @@
           localStorage.setItem(KEY_DISMISSED_VER, latestTag);
           el('updateBanner').style.display = 'none';
         };
+        if (typeof options.onResult === 'function') options.onResult('update', latestTag);
       } catch {
+        if (typeof options.onResult === 'function') options.onResult('error', null);
         // Çevrimdışı veya rate-limit durumunda sessizce geç
       }
     }
