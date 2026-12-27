@@ -1669,7 +1669,7 @@
 
     renderNetTable();
     /* --- GitHub Releases Otomatik Sürüm Kontrolü --- */
-    const APP_RELEASE_VERSION = 'v1.0.9';
+    const APP_RELEASE_VERSION = 'v1.0.10';
     const KEY_DISMISSED_VER = 'ai_soru_dismissed_release';
 
     function parseSemver(tag) {
@@ -1750,7 +1750,7 @@
             if (!st) return;
             if (status === 'update') {
               const safeUrl = escapeHtml(url || 'https://github.com/ozzasci/AI_Soru_Cozucu/releases/latest');
-              st.innerHTML = 🚀 Yeni sürüm bulundu: <strong></strong><br><a href="" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;padding:7px 14px;background:var(--success);color:#fff;border-radius:10px;text-decoration:none;font-weight:700;">📥  APK ndir</a>;
+              st.innerHTML = '🚀 Yeni sürüm bulundu: <strong>' + escapeHtml(tag) + '</strong><br><a href="' + safeUrl + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;padding:7px 14px;background:var(--success);color:#fff;border-radius:10px;text-decoration:none;font-weight:700;">📥 ' + escapeHtml(tag) + ' APK ndir</a>';
             }
             else if (status === 'uptodate') st.textContent = '✅ Uygulamanız güncel (' + APP_RELEASE_VERSION + ').';
             else st.textContent = '⚠️ Güncelleme kontrol edilemedi.';
