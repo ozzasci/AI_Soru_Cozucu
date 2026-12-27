@@ -421,6 +421,12 @@
     .delta-flat { color: var(--muted); font-weight: 700; font-size: .75rem; }
     .hist-net-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
     @media print { .bottom-nav { display: none !important; } }
+    .dyb-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .84rem; }
+    .dyb-table th, .dyb-table td { padding: 7px 4px; border-bottom: 1px solid var(--border); text-align: center; }
+    .dyb-table th:first-child, .dyb-table td:first-child { text-align: left; font-weight: 700; }
+    .dyb-in { width: 52px; padding: 5px 4px; text-align: center; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font-weight: 700; font-size: .85rem; }
+    .dyb-summary { margin-top: 12px; padding: 12px; border-radius: 12px; background: rgba(72, 52, 212, .08); border: 1px solid rgba(72, 52, 212, .2); }
+    body.dark .dyb-summary { background: rgba(165, 180, 252, .1); border-color: rgba(165, 180, 252, .25); }
   </style>
 </head>
 <body>
@@ -702,6 +708,39 @@
           <tbody id="netHistBody"></tbody>
         </table>
       </div>
+    </section>
+
+        <section class="card" id="quickDybCard" data-tab="test">
+      <h2 style="margin-top:0;">🧮 Hızlı D / Y / B Hesaplayıcı (LGS • TYT • AYT)</h2>
+      <p class="muted" style="margin-top:-4px; font-size:.84rem;">Doğru ve yanlış sayılarını gir; boş sayısı, net ve tahmini sınav puanın anında hesaplansın.</p>
+
+      <div class="row" style="gap:8px; margin-top:8px; flex-wrap:wrap;">
+        <select id="dybExamSelect" style="flex:2; min-width:170px;">
+          <option value="lgs">LGS (90 Soru • 3Y 1D)</option>
+          <option value="tyt">TYT (120 Soru • 4Y 1D)</option>
+          <option value="ayt_say">AYT Sayısal (80 Soru • 4Y 1D)</option>
+          <option value="ayt_ea">AYT Eşit Ağırlık (80 Soru • 4Y 1D)</option>
+          <option value="ayt_soz">AYT Sözel (80 Soru • 4Y 1D)</option>
+          <option value="ayt_ydt">AYT YDT Dil (80 Soru • 4Y 1D)</option>
+        </select>
+        <div id="dybObpWrap" style="display:none; flex:1; min-width:120px;">
+          <input type="number" id="dybObpInput" min="50" max="100" step="0.1" placeholder="Diploma Notu (50-100)" style="width:100%;" />
+        </div>
+      </div>
+
+      <table class="dyb-table">
+        <thead>
+          <tr><th>Ders (Soru)</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr>
+        </thead>
+        <tbody id="dybTbody"></tbody>
+      </table>
+
+      <div class="row" style="margin-top:12px; gap:8px;">
+        <button class="btn" id="dybCalcBtn" type="button" style="flex:1;">📊 Puanı Hesapla & Kaydet</button>
+        <button class="btn secondary" id="dybClearBtn" type="button">🧹 Temizle</button>
+      </div>
+
+      <div id="dybSummary" class="dyb-summary" style="display:none;"></div>
     </section>
 
     <!-- Hata Defteri & Geçmiş -->
@@ -1669,7 +1708,7 @@
 
     renderNetTable();
     /* --- GitHub Releases Otomatik Sürüm Kontrolü --- */
-    const APP_RELEASE_VERSION = 'v1.0.17';
+    const APP_RELEASE_VERSION = 'v1.0.15';
     const KEY_DISMISSED_VER = 'ai_soru_dismissed_release';
 
     function parseSemver(tag) {
@@ -2273,6 +2312,157 @@
           const f = e.target.files && e.target.files[0];
           handleScanFile(f, true);
           el('stuFileInput').value = '';
+        };
+      }
+    })();
+
+        /* --- Hızlı D/Y/B Hesaplayıcı (LGS • TYT • AYT) --- */
+    (function initQuickDybCalculator() {
+      const EXAMS = {
+        lgs: {
+          title: 'LGS', rule: 3, base: 194.75, hasObp: false,
+          subjects: [
+            { name: 'Türkçe', max: 20, w: 4.35 },
+            { name: 'Matematik', max: 20, w: 4.25 },
+            { name: 'Fen Bilimleri', max: 20, w: 4.12 },
+            { name: 'T.C. nkılap Tarihi', max: 10, w: 1.66 },
+            { name: 'Din Kültürü', max: 10, w: 1.89 },
+            { name: 'Yabancı Dil', max: 10, w: 1.51 }
+          ]
+        },
+        tyt: {
+          title: 'TYT', rule: 4, base: 100, hasObp: true,
+          subjects: [
+            { name: 'Türkçe', max: 40, w: 3.30 },
+            { name: 'Sosyal Bilimler', max: 20, w: 3.40 },
+            { name: 'Temel Matematik', max: 40, w: 3.30 },
+            { name: 'Fen Bilimleri', max: 20, w: 3.40 }
+          ]
+        },
+        ayt_say: {
+          title: 'AYT Sayısal', rule: 4, base: 100, hasObp: true,
+          subjects: [
+            { name: 'Matematik', max: 40, w: 5.00 },
+            { name: 'Fizik', max: 14, w: 5.00 },
+            { name: 'Kimya', max: 13, w: 5.00 },
+            { name: 'Biyoloji', max: 13, w: 5.00 }
+          ]
+        },
+        ayt_ea: {
+          title: 'AYT Eşit Ağırlık', rule: 4, base: 100, hasObp: true,
+          subjects: [
+            { name: 'Matematik', max: 40, w: 5.00 },
+            { name: 'Türk Dili ve Edebiyatı', max: 24, w: 5.00 },
+            { name: 'Tarih-1', max: 10, w: 5.00 },
+            { name: 'Coğrafya-1', max: 6, w: 5.00 }
+          ]
+        },
+        ayt_soz: {
+          title: 'AYT Sözel', rule: 4, base: 100, hasObp: true,
+          subjects: [
+            { name: 'Türk Dili ve Edebiyatı', max: 24, w: 5.00 },
+            { name: 'Tarih-1', max: 10, w: 5.00 },
+            { name: 'Coğrafya-1', max: 6, w: 5.00 },
+            { name: 'Tarih-2', max: 11, w: 5.00 },
+            { name: 'Coğrafya-2', max: 11, w: 5.00 },
+            { name: 'Felsefe Grubu', max: 12, w: 5.00 },
+            { name: 'Din Kültürü', max: 6, w: 5.00 }
+          ]
+        },
+        ayt_ydt: {
+          title: 'AYT YDT', rule: 4, base: 100, hasObp: true,
+          subjects: [
+            { name: 'Yabancı Dil', max: 80, w: 5.00 }
+          ]
+        }
+      };
+
+      const sel = el('dybExamSelect');
+      const tbody = el('dybTbody');
+      const obpWrap = el('dybObpWrap');
+      const summary = el('dybSummary');
+      if (!sel || !tbody) return;
+
+      function updateRow(idx) {
+        const exam = EXAMS[sel.value];
+        const sub = exam.subjects[idx];
+        const dEl = el('dyb_d_' + idx);
+        const yEl = el('dyb_y_' + idx);
+        const bEl = el('dyb_b_' + idx);
+        const nEl = el('dyb_n_' + idx);
+        let d = Math.max(0, parseInt(dEl.value || '0', 10) || 0);
+        let y = Math.max(0, parseInt(yEl.value || '0', 10) || 0);
+        if (d > sub.max) { d = sub.max; dEl.value = d; }
+        if (d + y > sub.max) { y = sub.max - d; yEl.value = y; }
+        const b = sub.max - d - y;
+        const net = d - (y / exam.rule);
+        bEl.textContent = b;
+        nEl.textContent = net.toFixed(2);
+      }
+
+      function renderRows() {
+        const exam = EXAMS[sel.value];
+        if (obpWrap) obpWrap.style.display = exam.hasObp ? 'block' : 'none';
+        if (summary) summary.style.display = 'none';
+        tbody.innerHTML = exam.subjects.map((sub, i) =>
+          '<tr>' +
+            '<td>' + escapeHtml(sub.name) + ' <span class="muted" style="font-weight:500;">(' + sub.max + ')</span></td>' +
+            '<td><input class="dyb-in" type="number" min="0" max="' + sub.max + '" id="dyb_d_' + i + '" placeholder="0"></td>' +
+            '<td><input class="dyb-in" type="number" min="0" max="' + sub.max + '" id="dyb_y_' + i + '" placeholder="0"></td>' +
+            '<td id="dyb_b_' + i + '">' + sub.max + '</td>' +
+            '<td id="dyb_n_' + i + '" style="font-weight:800;color:var(--primary);">0.00</td>' +
+          '</tr>'
+        ).join('');
+        exam.subjects.forEach((_, i) => {
+          el('dyb_d_' + i).oninput = () => updateRow(i);
+          el('dyb_y_' + i).oninput = () => updateRow(i);
+        });
+      }
+
+      sel.onchange = renderRows;
+      renderRows();
+
+      if (el('dybClearBtn')) {
+        el('dybClearBtn').onclick = () => {
+          renderRows();
+          if (el('dybObpInput')) el('dybObpInput').value = '';
+          showToast('Sayılar temizlendi.');
+        };
+      }
+
+      if (el('dybCalcBtn')) {
+        el('dybCalcBtn').onclick = () => {
+          const exam = EXAMS[sel.value];
+          let totD = 0, totY = 0, totB = 0, totNet = 0, score = exam.base;
+          exam.subjects.forEach((sub, i) => {
+            updateRow(i);
+            const d = parseInt(el('dyb_d_' + i).value || '0', 10) || 0;
+            const y = parseInt(el('dyb_y_' + i).value || '0', 10) || 0;
+            const b = sub.max - d - y;
+            const net = d - (y / exam.rule);
+            totD += d; totY += y; totB += b; totNet += net;
+            score += Math.max(0, net) * sub.w;
+          });
+          score = Math.min(500, Math.max(100, score));
+
+          let obpHtml = '';
+          if (exam.hasObp && el('dybObpInput') && el('dybObpInput').value) {
+            const obp = Math.min(100, Math.max(50, parseFloat(el('dybObpInput').value) || 0));
+            const yerPuan = Math.min(560, score + (obp * 0.6));
+            obpHtml = '<div style="margin-top:4px;font-weight:800;color:#059669;">🎓 Yerleştirme Puanı (OBP Dahil): ' + yerPuan.toFixed(2) + '</div>';
+          }
+
+          summary.innerHTML =
+            '<div style="font-weight:800;font-size:.95rem;margin-bottom:4px;">🏆 ' + escapeHtml(exam.title) + ' Sonucu</div>' +
+            '<div>Toplam: <strong style="color:#059669;">' + totD + ' Doğru</strong> • <strong style="color:#dc2626;">' + totY + ' Yanlış</strong> • <strong>' + totB + ' Boş</strong></div>' +
+            '<div style="margin-top:4px;">Toplam Net: <strong style="color:var(--primary);font-size:1rem;">' + totNet.toFixed(2) + '</strong></div>' +
+            '<div style="margin-top:4px;font-weight:800;">Tahmini Ham Puan: ' + score.toFixed(2) + ' / 500</div>' + obpHtml;
+          summary.style.display = 'block';
+
+          if (typeof saveNetHistory === 'function') {
+            saveNetHistory({ subject: exam.title + ' Deneme', d: totD, y: totY, b: totB, net: totNet, total: totD + totY + totB });
+          }
+          showToast(exam.title + ' hesaplandı ve gelişim geçmişine kaydedildi!');
         };
       }
     })();
