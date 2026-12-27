@@ -1669,7 +1669,7 @@
 
     renderNetTable();
     /* --- GitHub Releases Otomatik Sürüm Kontrolü --- */
-    const APP_RELEASE_VERSION = 'v1.0.14';
+    const APP_RELEASE_VERSION = 'v1.0.12';
     const KEY_DISMISSED_VER = 'ai_soru_dismissed_release';
 
     function parseSemver(tag) {
@@ -2064,6 +2064,178 @@
           if (typeof saveNetHistory === 'function') saveNetHistory(rec);
           renderNetTable();
           showToast(subject + ': ' + net.toFixed(2) + ' net kaydedildi!');
+        };
+      }
+    })();
+
+        /* --- Optik Form & Cevap Anahtarı Kırpma + Satır Satır Doğrulamalı Okuma --- */
+    (function initOpticalCropAndPrompt() {
+      const normSub = (s) => String(s || '').trim().toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ');
+      const titleSub = (s) => {
+        const n = normSub(s);
+        const map = {
+          'TÜRKÇE': 'Türkçe', 'TURKCE': 'Türkçe',
+          'MATEMATK': 'Matematik', 'MATEMATIK': 'Matematik',
+          'GEOMETR': 'Geometri', 'GEOMETRI': 'Geometri',
+          'SOSYAL BLGLER': 'Sosyal Bilgiler', 'SOSYAL': 'Sosyal Bilgiler', 'SOSYAL BLMLER': 'Sosyal Bilgiler',
+          'FEN BLMLER': 'Fen Bilimleri', 'FEN': 'Fen Bilimleri',
+          'FZK': 'Fizik', 'FIZIK': 'Fizik', 'KMYA': 'Kimya', 'KIMYA': 'Kimya',
+          'BYOLOJ': 'Biyoloji', 'BIYOLOJI': 'Biyoloji',
+          'TARH': 'Tarih', 'TARIH': 'Tarih', 'NGLZCE': 'ngilizce', 'INGILIZCE': 'ngilizce'
+        };
+        return map[n] || s.trim();
+      };
+
+      function parseMulti(raw, allowDash) {
+        const text = String(raw || '').trim();
+        if (!text.includes(':')) return null;
+        const regex = allowDash ? /[^A-E\-*]/g : /[^A-E]/g;
+        const chunks = text.split(/\||\n|;/).map((c) => c.trim()).filter(Boolean);
+        const out = [];
+        chunks.forEach((ch) => {
+          const idx = ch.indexOf(':');
+          if (idx <= 0) return;
+          const name = titleSub(ch.slice(0, idx));
+          const ans = ch.slice(idx + 1).toUpperCase().replace(regex, '');
+          if (name && ans.length) out.push({ name, norm: normSub(name), ans });
+        });
+        return out.length ? out : null;
+      }
+
+      function formatMulti(list) {
+        return list.map((x) => x.name.toLocaleUpperCase('tr-TR') + ':' + x.ans).join(' | ');
+      }
+
+      let pendingCropCb = null;
+      const origApply = el('applyCropBtn') ? el('applyCropBtn').onclick : null;
+      const origCancel = el('cancelCropBtn') ? el('cancelCropBtn').onclick : null;
+
+      if (el('applyCropBtn')) {
+        el('applyCropBtn').onclick = () => {
+          if (pendingCropCb) {
+            const cb = pendingCropCb;
+            pendingCropCb = null;
+            let croppedUrl = el('cropImg') ? el('cropImg').src : null;
+            if (cropper) {
+              const canvas = cropper.getCroppedCanvas({ maxWidth: 2048, maxHeight: 2048 });
+              if (canvas) croppedUrl = canvas.toDataURL('image/jpeg', 0.92);
+              cropper.destroy();
+              cropper = null;
+            }
+            el('cropModal').style.display = 'none';
+            if (croppedUrl) cb(croppedUrl, 'image/jpeg');
+            return;
+          }
+          if (origApply) origApply();
+        };
+      }
+
+      if (el('cancelCropBtn')) {
+        el('cancelCropBtn').onclick = () => {
+          if (pendingCropCb) {
+            pendingCropCb = null;
+            if (cropper) { cropper.destroy(); cropper = null; }
+            el('cropModal').style.display = 'none';
+            showToast('Okuma iptal edildi.');
+            return;
+          }
+          if (origCancel) origCancel();
+        };
+      }
+
+      function openCropBeforeRead(dataUrl, onReady) {
+        if (typeof Cropper !== 'function' || !el('cropImg') || !el('cropModal')) {
+          onReady(dataUrl, 'image/jpeg');
+          return;
+        }
+        pendingCropCb = onReady;
+        el('cropImg').src = dataUrl;
+        el('cropModal').style.display = 'flex';
+        if (cropper) { cropper.destroy(); cropper = null; }
+        setTimeout(() => {
+          cropper = new Cropper(el('cropImg'), { viewMode: 1, autoCropArea: 0.94, responsive: true });
+        }, 60);
+      }
+
+      async function readKeyWithGemini(dataUrl, mime) {
+        const btn = el('readKeyFileBtn');
+        const oldTxt = btn ? btn.textContent : '';
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Cevap anahtarı okunuyor...'; }
+        try {
+          const base64 = dataUrl.split(',')[1];
+          const prompt = 'Bu görseldeki veya PDF\'teki cevap anahtarını çok dikkatli oku. Her ders sütununu 1. sorudan son soruya kadar satır satır, numara sırasını atlamadan ve sütun kaydırmadan kontrol et. Birden fazla ders varsa (ör. Türkçe, Matematik, Sosyal Bilgiler, Fen Bilimleri vb.) her dersi otomatik tanı ve SADECE şu formatta yaz: DERS_ADI:ABCDE | DERS_ADI2:BCDEA. Tek bir ders/test varsa sadece doğru şık harflerini bitişik yaz (Örn: ABCDE). Başka hiçbir açıklama, başlık veya soru numarası yazma.';
+          const text = await callGemini([{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }] }]);
+          const multi = parseMulti(text, false);
+          if (multi) {
+            el('keyInput').value = formatMulti(multi);
+            showToast(multi.length + ' derslik cevap anahtarı okundu: ' + multi.map((m) => m.name).join(', '));
+          } else {
+            const clean = (text || '').toUpperCase().replace(/[^A-E]/g, '');
+            if (!clean.length) showToast('Cevap anahtarı okunamadı, daha net kırpıp tekrar dene.');
+            else { el('keyInput').value = clean; showToast(clean.length + ' soruluk cevap anahtarı okundu!'); }
+          }
+        } catch (err) {
+          showToast('Okuma hatası: ' + err.message);
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+        }
+      }
+
+      async function readStuWithGemini(dataUrl, mime) {
+        const btn = el('readStuFileBtn');
+        const oldTxt = btn ? btn.textContent : '';
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Optik form okunuyor...'; }
+        try {
+          const base64 = dataUrl.split(',')[1];
+          const prompt = 'Bu görseldeki veya PDF\'teki optik cevap formunu satır satır çok hassas şekilde oku. Kurallar: 1) Her ders sütununu üstteki A, B, C, D, E harf başlıklarına hizalayarak 01 numaralı satırdan son numaralı satıra kadar tek tek incele, hiçbir satırı atlama. 2) Sadece içi koyu karalanmış/doldurulmuş yuvarlağı o sorunun cevabı kabul et; içi boş ve harfi görünen yuvarlakları yok say. 3) Hiçbir şıkkı karalanmamış (boş) veya birden fazla şıkkı karalanmış satırlar için mutlaka tire (-) koy. 4) Her sütundaki toplam harf+tire sayısının o sütundaki soru sayısına tam eşit olduğundan emin ol. 5) Birden fazla ders sütunu varsa SADECE şu formatta yaz: DERS_ADI:AB-DE | DERS_ADI2:BC-EA. Tek ders varsa sadece AB-DE şeklinde yaz. Başka hiçbir açıklama veya soru numarası yazma.';
+          const text = await callGemini([{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }] }]);
+          const multi = parseMulti(text, true);
+          if (multi) {
+            el('stuInput').value = formatMulti(multi);
+            showToast(multi.length + ' derslik optik form okundu: ' + multi.map((m) => m.name).join(', '));
+          } else {
+            const clean = (text || '').toUpperCase().replace(/[^A-E\-]/g, '');
+            if (!clean.length) showToast('Optik form okunamadı, şıkları net kırpıp tekrar dene.');
+            else { el('stuInput').value = clean; showToast(clean.length + ' soruluk öğrenci cevabı okundu!'); }
+          }
+        } catch (err) {
+          showToast('Okuma hatası: ' + err.message);
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+        }
+      }
+
+      function handleScanFile(file, isStudent) {
+        if (!file) return;
+        const isPdf = (file.type === 'application/pdf') || file.name.toLowerCase().endsWith('.pdf');
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target.result;
+          if (isPdf) {
+            if (isStudent) readStuWithGemini(dataUrl, 'application/pdf');
+            else readKeyWithGemini(dataUrl, 'application/pdf');
+          } else {
+            openCropBeforeRead(dataUrl, (croppedUrl, mime) => {
+              if (isStudent) readStuWithGemini(croppedUrl, mime);
+              else readKeyWithGemini(croppedUrl, mime);
+            });
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+
+      if (el('keyFileInput')) {
+        el('keyFileInput').onchange = (e) => {
+          const f = e.target.files && e.target.files[0];
+          handleScanFile(f, false);
+          el('keyFileInput').value = '';
+        };
+      }
+      if (el('stuFileInput')) {
+        el('stuFileInput').onchange = (e) => {
+          const f = e.target.files && e.target.files[0];
+          handleScanFile(f, true);
+          el('stuFileInput').value = '';
         };
       }
     })();
