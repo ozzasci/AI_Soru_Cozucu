@@ -1687,7 +1687,7 @@
           localStorage.setItem(KEY_DISMISSED_VER, latestTag);
           el('updateBanner').style.display = 'none';
         };
-        if (typeof options.onResult === 'function') options.onResult('update', latestTag);
+        if (typeof options.onResult === 'function') options.onResult('update', latestTag, downloadUrl);
       } catch {
         if (typeof options.onResult === 'function') options.onResult('error', null);
         // Çevrimdışı veya rate-limit durumunda sessizce geç
@@ -1701,9 +1701,12 @@
         if (st) st.textContent = '⏳ Güncellemeler denetleniyor...';
         checkLatestRelease({
           ignoreDismissed: true,
-          onResult: (status, tag) => {
+          onResult: (status, tag, url) => {
             if (!st) return;
-            if (status === 'update') st.textContent = '🚀 Yeni sürüm bulundu: ' + tag;
+            if (status === 'update') {
+              const safeUrl = escapeHtml(url || 'https://github.com/ozzasci/AI_Soru_Cozucu/releases/latest');
+              st.innerHTML = 🚀 Yeni sürüm bulundu: <strong></strong><br><a href="" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;padding:7px 14px;background:var(--success);color:#fff;border-radius:10px;text-decoration:none;font-weight:700;">📥  APK ndir</a>;
+            }
             else if (status === 'uptodate') st.textContent = '✅ Uygulamanız güncel (' + APP_RELEASE_VERSION + ').';
             else st.textContent = '⚠️ Güncelleme kontrol edilemedi.';
           }
