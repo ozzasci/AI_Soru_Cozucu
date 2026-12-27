@@ -1669,7 +1669,7 @@
 
     renderNetTable();
     /* --- GitHub Releases Otomatik Sürüm Kontrolü --- */
-    const APP_RELEASE_VERSION = 'v1.0.15';
+    const APP_RELEASE_VERSION = 'v1.0.13';
     const KEY_DISMISSED_VER = 'ai_soru_dismissed_release';
 
     function parseSemver(tag) {
@@ -2068,7 +2068,7 @@
       }
     })();
 
-        /* --- Optik Form & Cevap Anahtarı Kırpma + Satır Satır Doğrulamalı Okuma --- */
+            /* --- Optik Form & Cevap Anahtarı Kırpma + Numaralı (Kaymasız) Okuma --- */
     (function initOpticalCropAndPrompt() {
       const normSub = (s) => String(s || '').trim().toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ');
       const titleSub = (s) => {
@@ -2086,20 +2086,55 @@
         return map[n] || s.trim();
       };
 
-      function parseMulti(raw, allowDash) {
+      function buildFromNumberedPairs(str, allowDash) {
+        const re = /(\d{1,3})\s*[:.\-]\s*([A-Ea-e\-*])/g;
+        const map = {};
+        let maxQ = 0;
+        let m;
+        while ((m = re.exec(str)) !== null) {
+          const q = parseInt(m[1], 10);
+          let a = m[2].toUpperCase();
+          if (a === '*') a = '-';
+          if (!allowDash && a === '-') continue;
+          if (q >= 1 && q <= 200) {
+            map[q] = a;
+            if (q > maxQ) maxQ = q;
+          }
+        }
+        if (maxQ === 0) return '';
+        let res = '';
+        for (let i = 1; i <= maxQ; i++) {
+          res += map[i] || '-';
+        }
+        return allowDash ? res : res.replace(/[^A-E]/g, '');
+      }
+
+      function parseNumberedAnswers(raw, allowDash) {
         const text = String(raw || '').trim();
-        if (!text.includes(':')) return null;
-        const regex = allowDash ? /[^A-E\-*]/g : /[^A-E]/g;
-        const chunks = text.split(/\||\n|;/).map((c) => c.trim()).filter(Boolean);
-        const out = [];
-        chunks.forEach((ch) => {
-          const idx = ch.indexOf(':');
-          if (idx <= 0) return;
-          const name = titleSub(ch.slice(0, idx));
-          const ans = ch.slice(idx + 1).toUpperCase().replace(regex, '');
-          if (name && ans.length) out.push({ name, norm: normSub(name), ans });
+        const lines = text.split(/\||\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const multiOut = [];
+
+        lines.forEach((line) => {
+          const m = line.match(/^([^0-9:|][^:|]{1,35})\s*:\s*(.+)$/);
+          if (m) {
+            const name = titleSub(m[1]);
+            const body = m[2];
+            let ans = buildFromNumberedPairs(body, allowDash);
+            if (!ans) {
+              const rx = allowDash ? /[^A-E\-*]/g : /[^A-E]/g;
+              ans = body.toUpperCase().replace(rx, '').replace(/\*/g, '-');
+            }
+            if (name && ans.length) multiOut.push({ name, norm: normSub(name), ans });
+          }
         });
-        return out.length ? out : null;
+
+        if (multiOut.length) return { type: 'multi', list: multiOut };
+
+        const singleNum = buildFromNumberedPairs(text, allowDash);
+        if (singleNum) return { type: 'single', value: singleNum };
+
+        const rx = allowDash ? /[^A-E\-]/g : /[^A-E]/g;
+        return { type: 'single', value: text.toUpperCase().replace(/\*/g, '-').replace(rx, '') };
       }
 
       function formatMulti(list) {
@@ -2163,16 +2198,17 @@
         if (btn) { btn.disabled = true; btn.textContent = '⏳ Cevap anahtarı okunuyor...'; }
         try {
           const base64 = dataUrl.split(',')[1];
-          const prompt = 'Bu görseldeki veya PDF\'teki cevap anahtarını çok dikkatli oku. Her ders sütununu 1. sorudan son soruya kadar satır satır, numara sırasını atlamadan ve sütun kaydırmadan kontrol et. Birden fazla ders varsa (ör. Türkçe, Matematik, Sosyal Bilgiler, Fen Bilimleri vb.) her dersi otomatik tanı ve SADECE şu formatta yaz: DERS_ADI:ABCDE | DERS_ADI2:BCDEA. Tek bir ders/test varsa sadece doğru şık harflerini bitişik yaz (Örn: ABCDE). Başka hiçbir açıklama, başlık veya soru numarası yazma.';
+          const prompt = 'Bu görseldeki veya PDF\'teki cevap anahtarını soru numaralarıyla birlikte oku. Her soruyu mutlaka kendi numarasıyla yaz (Örn: 1:A, 2:B, 3:C). Birden fazla ders varsa her dersi ayrı satırda şu formatta yaz:\nTÜRKÇE: 1:A, 2:B, 3:C...\nMATEMATK: 1:D, 2:E...\nTek ders varsa sadece 1:A, 2:B, 3:C... şeklinde yaz. Başka hiçbir açıklama ekleme.';
           const text = await callGemini([{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }] }]);
-          const multi = parseMulti(text, false);
-          if (multi) {
-            el('keyInput').value = formatMulti(multi);
-            showToast(multi.length + ' derslik cevap anahtarı okundu: ' + multi.map((m) => m.name).join(', '));
+          const parsed = parseNumberedAnswers(text, false);
+          if (parsed.type === 'multi') {
+            el('keyInput').value = formatMulti(parsed.list);
+            showToast(parsed.list.length + ' derslik cevap anahtarı okundu: ' + parsed.list.map((m) => m.name).join(', '));
+          } else if (parsed.value) {
+            el('keyInput').value = parsed.value;
+            showToast(parsed.value.length + ' soruluk cevap anahtarı okundu!');
           } else {
-            const clean = (text || '').toUpperCase().replace(/[^A-E]/g, '');
-            if (!clean.length) showToast('Cevap anahtarı okunamadı, daha net kırpıp tekrar dene.');
-            else { el('keyInput').value = clean; showToast(clean.length + ' soruluk cevap anahtarı okundu!'); }
+            showToast('Cevap anahtarı okunamadı, daha net kırpıp tekrar dene.');
           }
         } catch (err) {
           showToast('Okuma hatası: ' + err.message);
@@ -2187,16 +2223,17 @@
         if (btn) { btn.disabled = true; btn.textContent = '⏳ Optik form okunuyor...'; }
         try {
           const base64 = dataUrl.split(',')[1];
-          const prompt = 'Bu görseldeki veya PDF\'teki optik cevap formunu satır satır çok hassas şekilde oku. Kurallar: 1) Her ders sütununu üstteki A, B, C, D, E harf başlıklarına hizalayarak 01 numaralı satırdan son numaralı satıra kadar tek tek incele, hiçbir satırı atlama. 2) Sadece içi koyu karalanmış/doldurulmuş yuvarlağı o sorunun cevabı kabul et; içi boş ve harfi görünen yuvarlakları yok say. 3) Hiçbir şıkkı karalanmamış (boş) veya birden fazla şıkkı karalanmış satırlar için mutlaka tire (-) koy. 4) Her sütundaki toplam harf+tire sayısının o sütundaki soru sayısına tam eşit olduğundan emin ol. 5) Birden fazla ders sütunu varsa SADECE şu formatta yaz: DERS_ADI:AB-DE | DERS_ADI2:BC-EA. Tek ders varsa sadece AB-DE şeklinde yaz. Başka hiçbir açıklama veya soru numarası yazma.';
+          const prompt = 'Bu görseldeki veya PDF\'teki optik cevap formunu soru numaralarıyla birlikte çok hassas oku. Kurallar: 1) Her satırdaki soru numarasını (01, 02... 20) görselden oku ve o satırda içi koyu karalanmış yuvarlağın üstteki A, B, C, D, E sütunlarından hangisine denk geldiğini bul. 2) Boş bırakılan veya birden fazla şıkkı karalanan satırlar için mutlaka tire (-) yaz (Örn: 8:-). 3) Birden fazla ders sütunu varsa her dersi ayrı satırda şu formatta yaz:\nTÜRKÇE: 1:B, 2:C, 3:A, ..., 20:C\nMATEMATK: 1:A, 2:C, ..., 20:D\n4) Tek ders varsa sadece 1:A, 2:B, 3:-... şeklinde yaz. Başka hiçbir açıklama ekleme.';
           const text = await callGemini([{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }] }]);
-          const multi = parseMulti(text, true);
-          if (multi) {
-            el('stuInput').value = formatMulti(multi);
-            showToast(multi.length + ' derslik optik form okundu: ' + multi.map((m) => m.name).join(', '));
+          const parsed = parseNumberedAnswers(text, true);
+          if (parsed.type === 'multi') {
+            el('stuInput').value = formatMulti(parsed.list);
+            showToast(parsed.list.length + ' derslik optik form okundu: ' + parsed.list.map((m) => m.name).join(', '));
+          } else if (parsed.value) {
+            el('stuInput').value = parsed.value;
+            showToast(parsed.value.length + ' soruluk öğrenci cevabı okundu!');
           } else {
-            const clean = (text || '').toUpperCase().replace(/[^A-E\-]/g, '');
-            if (!clean.length) showToast('Optik form okunamadı, şıkları net kırpıp tekrar dene.');
-            else { el('stuInput').value = clean; showToast(clean.length + ' soruluk öğrenci cevabı okundu!'); }
+            showToast('Optik form okunamadı, şıkları net kırpıp tekrar dene.');
           }
         } catch (err) {
           showToast('Okuma hatası: ' + err.message);
