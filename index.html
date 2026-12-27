@@ -1593,6 +1593,31 @@
       reader.readAsDataURL(file);
     };
 
+        /* --- Kamera ile Cevap Anahtarı ve Optik Form Okuma --- */
+    if (el('readKeyCamBtn') && el('keyCamInput')) {
+      el('readKeyCamBtn').onclick = () => {
+        const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+        if (!apiKey) { el('settingsModal').style.display = 'flex'; showToast('Önce Gemini API anahtarını gir.'); return; }
+        el('keyCamInput').click();
+      };
+      el('keyCamInput').onchange = (e) => {
+        el('keyFileInput').onchange(e);
+        el('keyCamInput').value = '';
+      };
+    }
+
+    if (el('readStuCamBtn') && el('stuCamInput')) {
+      el('readStuCamBtn').onclick = () => {
+        const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+        if (!apiKey) { el('settingsModal').style.display = 'flex'; showToast('Önce Gemini API anahtarını gir.'); return; }
+        el('stuCamInput').click();
+      };
+      el('stuCamInput').onchange = (e) => {
+        el('stuFileInput').onchange(e);
+        el('stuCamInput').value = '';
+      };
+    }
+
     renderNetTable();
     /* --- GitHub Releases Otomatik Sürüm Kontrolü --- */
     const APP_RELEASE_VERSION = 'v1.0.6';
