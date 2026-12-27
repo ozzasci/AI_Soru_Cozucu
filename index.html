@@ -606,15 +606,19 @@
       </div>
       <label for="keyInput">Cevap Anahtarı (Örn: ABCDEABCE...)</label>
       <input type="text" id="keyInput" placeholder="Örn: ABCDE veya 1-A 2-B 3-C yapıştır" style="text-transform:uppercase; letter-spacing:2px;" />
-      <div class="row" style="margin-top:6px;">
-        <button class="btn secondary" id="readKeyFileBtn" type="button" style="padding:7px 10px; font-size:.83rem;">📷 Fotoğraf / 📄 PDF'ten Cevap Anahtarı Oku</button>
+            <div class="row" style="margin-top:6px;">
+        <button class="btn" id="readKeyCamBtn" type="button" style="padding:7px 10px; font-size:.83rem;">📷 Kamera ile Çek</button>
+        <button class="btn secondary" id="readKeyFileBtn" type="button" style="padding:7px 10px; font-size:.83rem;">🖼️ Galeri / 📄 PDF</button>
       </div>
+      <input type="file" id="keyCamInput" accept="image/*" capture="environment" hidden />
       <input type="file" id="keyFileInput" accept="image/*,application/pdf" hidden />
       <label for="stuInput">Öğrenci Cevapları (Boşlar için - veya * koy)</label>
       <input type="text" id="stuInput" placeholder="Örn: AB-DEAB*DE" style="text-transform:uppercase; letter-spacing:2px;" />
-      <div class="row" style="margin-top:6px;">
-        <button class="btn secondary" id="readStuFileBtn" type="button" style="padding:7px 10px; font-size:.83rem;">📷 Optik Formdan Öğrenci Cevaplarını Oku</button>
+            <div class="row" style="margin-top:6px;">
+        <button class="btn" id="readStuCamBtn" type="button" style="padding:7px 10px; font-size:.83rem;">📷 Optik Formu Çek</button>
+        <button class="btn secondary" id="readStuFileBtn" type="button" style="padding:7px 10px; font-size:.83rem;">🖼️ Galeri / 📄 PDF</button>
       </div>
+      <input type="file" id="stuCamInput" accept="image/*" capture="environment" hidden />
       <input type="file" id="stuFileInput" accept="image/*,application/pdf" hidden />
       <div class="row" style="margin-top:10px;">
         <button class="btn" id="calcNetBtn" type="button">📊 Karşılaştır ve Hesapla</button>
@@ -1620,7 +1624,7 @@
 
     renderNetTable();
     /* --- GitHub Releases Otomatik Sürüm Kontrolü --- */
-    const APP_RELEASE_VERSION = 'v1.0.10';
+    const APP_RELEASE_VERSION = 'v1.0.8';
     const KEY_DISMISSED_VER = 'ai_soru_dismissed_release';
 
     function parseSemver(tag) {
@@ -1707,6 +1711,28 @@
       };
     }
 
+        /* --- Kamera ile Cevap Anahtarı ve Optik Form Okuma (Kesin Bağlantı) --- */
+    (function bindNetCameras() {
+      const bindCam = (btnId, camInputId, fileInputId) => {
+        const btn = el(btnId), camIn = el(camInputId), fileIn = el(fileInputId);
+        if (!btn || !camIn || !fileIn) return;
+        btn.onclick = () => {
+          const apiKey = (localStorage.getItem(KEY_API) || '').trim();
+          if (!apiKey) { el('settingsModal').style.display = 'flex'; showToast('Önce Gemini API anahtarını gir.'); return; }
+          camIn.click();
+        };
+        camIn.onchange = (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          if (typeof fileIn.onchange === 'function') {
+            fileIn.onchange({ target: { files: [f] } });
+          }
+          camIn.value = '';
+        };
+      };
+      bindCam('readKeyCamBtn', 'keyCamInput', 'keyFileInput');
+      bindCam('readStuCamBtn', 'stuCamInput', 'stuFileInput');
+    })();
     setTimeout(checkLatestRelease, 900);
   </script>
 </body>
